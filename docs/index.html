@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profesor Inventor · Corrector de trabajos de Autodesk Inventor</title>
+<meta name="description" content="Corrige trabajos de Autodesk Inventor de tus alumnos: piezas, ensamblajes, medidas e iProperties, con nota y explicación sencilla.">
+<style>
+:root { --fondo: #f6f7f9; --panel: #fff; --borde: #e1e4ea; --texto: #1b2130; --suave: #626b7d; --acento: #e8731c; --acento2: #fdf0e5; --ok: #1f9d55; --oscuro: #161a22; }
+@media (prefers-color-scheme: dark) { :root { --fondo: #12151b; --panel: #1c2028; --borde: #2e3442; --texto: #e6e9ef; --suave: #9aa3b5; --acento2: #33261a; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+a { color: var(--acento); }
+.ancho { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+header { padding: 72px 0 40px; }
+.marca { font-weight: 700; color: var(--acento); letter-spacing: .04em; font-size: 14px; text-transform: uppercase; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 10px 0 16px; letter-spacing: -.02em; }
+.lead { font-size: 19px; color: var(--suave); max-width: 680px; margin: 0 0 28px; }
+.botones { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--borde); color: var(--texto); background: var(--panel); }
+.btn.p { background: var(--acento); border-color: var(--acento); color: #fff; }
+.btn:hover { filter: brightness(1.06); }
+section { padding: 44px 0; }
+h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -.01em; }
+.sub { color: var(--suave); margin: 0 0 26px; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 20px; }
+.tarjeta h3 { margin: 6px 0 6px; font-size: 17px; }
+.tarjeta p { margin: 0; color: var(--suave); font-size: 15px; }
+.ico { font-size: 26px; }
+/* Vista previa de la app (datos de ejemplo) */
+.ventana { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.12); }
+.barra { display: flex; gap: 7px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
+.barra i { width: 11px; height: 11px; border-radius: 50%; background: var(--borde); display: inline-block; }
+.barra span { margin-left: 10px; background: var(--fondo); padding: 2px 12px; border-radius: 6px; }
+.app { display: flex; min-height: 380px; font-size: 14px; }
+.menu { width: 190px; border-right: 1px solid var(--borde); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.menu b { padding: 0 8px 10px; font-size: 14px; }
+.menu div { padding: 7px 10px; border-radius: 7px; }
+.menu .on { background: var(--acento2); color: var(--acento); font-weight: 600; }
+.cuerpo { flex: 1; padding: 18px 22px; min-width: 0; }
+.cuerpo h4 { margin: 0 0 2px; font-size: 18px; }
+.cuerpo .d { color: var(--suave); font-size: 13px; margin-bottom: 14px; }
+.campo { margin-bottom: 11px; } .campo b { display: block; font-size: 13px; margin-bottom: 3px; }
+.caja { display: flex; gap: 6px; } .caja div { flex: 1; background: var(--fondo); border: 1px solid var(--borde); border-radius: 7px; padding: 6px 10px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caja em { font-style: normal; border: 1px solid var(--borde); border-radius: 7px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.log { background: var(--oscuro); color: #d7dde8; border-radius: 8px; padding: 10px 12px; font: 12px/1.5 Consolas, monospace; margin-top: 12px; white-space: pre; overflow: hidden; }
+.ok { color: #5fd38d; }
+.mini { display: inline-block; background: var(--acento); color: #fff; padding: 6px 14px; border-radius: 7px; font-weight: 600; font-size: 13px; }
+.pasos { counter-reset: p; display: grid; gap: 14px; }
+.paso { display: flex; gap: 16px; align-items: flex-start; }
+.paso::before { counter-increment: p; content: counter(p); flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700; display: grid; place-items: center; }
+.paso p { margin: 4px 0 0; color: var(--suave); }
+code { background: var(--panel); border: 1px solid var(--borde); padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+.colores { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.colores span { background: var(--panel); border: 1px solid var(--borde); border-radius: 99px; padding: 5px 14px; font-size: 14px; }
+.nota { border-left: 4px solid var(--acento); background: var(--acento2); padding: 14px 18px; border-radius: 8px; }
+footer { padding: 40px 0 60px; color: var(--suave); font-size: 14px; border-top: 1px solid var(--borde); margin-top: 30px; }
+@media (max-width: 720px) { .menu { display: none; } }
+</style>
+</head>
+<body>
+<header class="ancho">
+  <div class="marca">🎓 Profesor Inventor</div>
+  <h1>Corrige los trabajos de Inventor de tus alumnos, sin escribir comandos</h1>
+  <p class="lead">Elige la entrega del alumno y el proyecto. La app revisa cada pieza y ensamblaje con el plano: medidas, operaciones, iProperties y piezas que faltan. Después Claude Code pone la nota y explica cada fallo de forma muy sencilla.</p>
+  <div class="botones">
+    <a class="btn p" href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR/archive/refs/heads/main.zip">⬇ Descargar la app</a>
+    <a class="btn" href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR">Ver en GitHub</a>
+    <a class="btn" href="#instalar">Cómo instalarla</a>
+  </div>
+</header>
+
+<section class="ancho">
+  <div class="ventana" aria-label="Vista previa de la app con datos de ejemplo">
+    <div class="barra"><i></i><i></i><i></i><span>localhost:8765</span></div>
+    <div class="app">
+      <div class="menu"><b>🎓 Profesor Inventor</b><div>🏠 Inicio</div><div class="on">✏️ Corregir</div><div>📁 Proyectos</div><div>📋 Correcciones</div><div>🧰 Herramientas</div><div>⌨️ Consola</div><div>⏱️ Trabajos</div></div>
+      <div class="cuerpo">
+        <h4>Corregir</h4>
+        <div class="d">Trabaja sobre una copia: nunca toca los archivos del alumno.</div>
+        <div class="campo"><b>Entrega del alumno</b><div class="caja"><div>Entregas\Alumno 07\SOPORTE.zip</div><em>📄 Archivo</em><em>📁 Carpeta</em></div></div>
+        <div class="campo"><b>Proyecto</b><div class="caja"><div>SOPORTE EJEMPLO</div></div></div>
+        <div class="campo"><b>Planos</b><div class="caja"><div>📄 PLANOS SOPORTE.pdf</div></div></div>
+        <span class="mini">▶ Corregir</span>
+        <div class="log">&gt; corregir.ps1 -Ruta SOPORTE.zip -Proyecto 'SOPORTE EJEMPLO'
+Piezas del alumno: 12 · ensamblajes: 2
+Comparando con el plano y la referencia...
+<span class="ok">Terminado. Para la nota completa, pega en Claude Code:  /profesor-inventor "SOPORTE.zip"</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="sub" style="text-align:center;margin-top:12px;font-size:14px">Vista previa con datos de ejemplo.</p>
+</section>
+
+<section class="ancho">
+  <h2>Qué hace</h2>
+  <p class="sub">Todo en una sola ventana del navegador.</p>
+  <div class="rejilla">
+    <div class="tarjeta"><div class="ico">✏️</div><h3>Corregir</h3><p>Un alumno o una carpeta con toda la clase. Acepta .zip, carpetas, piezas .ipt y ensamblajes .iam.</p></div>
+    <div class="tarjeta"><div class="ico">📁</div><h3>Proyectos</h3><p>Guarda una vez la rúbrica, los planos y el modelo bueno. Sirven para todos los alumnos.</p></div>
+    <div class="tarjeta"><div class="ico">📋</div><h3>Correcciones</h3><p>Lee todas las correcciones hechas, con buscador, sus archivos e imágenes.</p></div>
+    <div class="tarjeta"><div class="ico">🧰</div><h3>Herramientas</h3><p>Medir piezas, comparar dos piezas en 3D, revisar un ensamblaje o pasar un plano PDF a imagen.</p></div>
+    <div class="tarjeta"><div class="ico">⌨️</div><h3>Consola</h3><p>Para quien lo necesite: cualquier comando de PowerShell, con historial.</p></div>
+    <div class="tarjeta"><div class="ico">⏱️</div><h3>Trabajos</h3><p>Lo que está en marcha, su progreso en directo y un botón para pararlo.</p></div>
+  </div>
+</section>
+
+<section class="ancho">
+  <h2>Así explica los fallos</h2>
+  <p class="sub">Cada fallo lleva un color y una frase sencilla. Los errores que se repiten van primero y las piezas bien, en una sola línea.</p>
+  <div class="colores"><span>🔴 Grave</span><span>🟠 Medio</span><span>🟡 Leve</span><span>🟢 Bien</span><span>⚠ Duda</span></div>
+  <div class="tarjeta" style="margin-top:16px">
+    <p style="color:var(--texto)"><b>🔴 Pieza 03 · El agujero está en otro sitio.</b> El plano lo pide a 40 mm del borde y está a 45 mm.<br>
+    <b>Dónde verlo:</b> Extrusión2 → Boceto2. <b>Cómo arreglarlo:</b> cambia la cota de 45 a 40.</p>
+  </div>
+</section>
+
+<section class="ancho" id="instalar">
+  <h2>Cómo instalarla</h2>
+  <p class="sub">Necesitas Windows con <b>Autodesk Inventor</b> y <b>Claude Code</b> (la app de escritorio o el terminal).</p>
+  <div class="pasos">
+    <div class="paso"><div><b>Descarga la app</b><p>Pulsa «Descargar la app» y descomprime el .zip donde quieras.</p></div></div>
+    <div class="paso"><div><b>Instálala</b><p>Clic derecho en <code>INSTALAR.ps1</code> → «Ejecutar con PowerShell». Copia la skill a Claude Code y crea el acceso directo <b>Profesor Inventor</b> en el escritorio.</p></div></div>
+    <div class="paso"><div><b>Ábrela</b><p>Doble clic en el acceso directo (o en <code>ABRIR APP.bat</code>). Se abre en el navegador. Deja abierta la ventana negra mientras la uses.</p></div></div>
+    <div class="paso"><div><b>Crea el proyecto y corrige</b><p>La primera vez, en «Proyectos», añade la rúbrica, los planos y el modelo de referencia. Después, en «Corregir», elige la entrega del alumno.</p></div></div>
+  </div>
+</section>
+
+<section class="ancho">
+  <div class="nota">
+    <b>¿Por qué hay que descargarla?</b> La app abre Inventor y lee los archivos de tus alumnos, y eso solo se puede hacer en tu ordenador. Esta web solo la presenta.<br>
+    <b>Privacidad:</b> la app funciona solo en tu ordenador (<code>localhost</code>) y no sube nada a internet. Las correcciones se guardan en <code>Documentos\PROFESOR INVENTOR</code>.
+  </div>
+</section>
+
+<footer class="ancho">Profesor Inventor · <a href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR">código en GitHub</a></footer>
+</body>
+</html>
