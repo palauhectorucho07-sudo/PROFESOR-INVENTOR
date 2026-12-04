@@ -181,18 +181,33 @@ async function lanzar(script, args, titulo, destino, alAcabar) {
 function cajaTrabajo(id, titulo) {
   const el = h(`<div class="tarjeta" data-trabajo="${id}">
     <div class="fila" style="justify-content:space-between"><b>${esc(titulo)}</b>
-    <span class="fila"><span class="estado run"><span class="punto"></span>En marcha</span><button class="b peligro">Parar</button><button class="b" title="Ocultar">✕</button></span></div>
+    <span class="fila"><span class="estado run"><span class="punto"></span>Empezando…</span><button class="b peligro">Parar</button><button class="b" title="Ocultar">✕</button></span></div>
     <pre class="log"></pre><div class="acciones fila" style="margin-top:10px"></div></div>`);
   const [bParar, bX] = el.querySelectorAll('button');
-  bParar.onclick = async () => { if (!confirm('¿Parar este trabajo? Si Inventor se había abierto, puede quedarse abierto.')) return; await api('/api/parar', { id }); };
+  bParar.onclick = async () => {
+    if (!confirm('¿Parar este trabajo?\n\nSi abrió Inventor, se cierra ese Inventor invisible. El Inventor que tengas abierto tú no se toca.')) return;
+    try { aviso((await api('/api/parar', { id })).mensaje); } catch (e) { aviso(e.message); }
+  };
   bX.onclick = () => el.remove();
   return el;
+}
+// Etiqueta de color para cada estado del trabajo
+function etiquetaEstado(r) {
+  const e = (cls, txt) => `<span class="estado ${cls}"><span class="punto"></span>${txt}</span>`;
+  switch (r.estado) {
+    case 'cola': return e('run', r.posicion > 1 ? `En cola (${r.posicion}.º)` : 'En cola: espera a Inventor');
+    case 'marcha': return e('run', 'En marcha');
+    case 'ok': return e('ok', 'Terminado');
+    case 'parado': return e('mal', 'Parado');
+    case 'interrumpido': return e('mal', 'Interrumpido');
+    default: return e('mal', `Terminado con error (${r.codigo})`);
+  }
 }
 function seguir(id, titulo, destino, alAcabar) {
   const el = cajaTrabajo(id, titulo);
   if (destino) destino.prepend(el);
   const s = seguidos[id] = seguidos[id] || { desde: 0, texto: '', cajas: [] , alAcabar: [] };
-  s.cajas.push(el); if (alAcabar) s.alAcabar.push(alAcabar);
+  s.cajas.push(el); s.estado = ''; if (alAcabar) s.alAcabar.push(alAcabar);
   $('pre', el).textContent = s.texto;
   if (!s.activo) { s.activo = true; sondear(id); }
   return el;
@@ -206,12 +221,13 @@ async function sondear(id) {
     for (const c of s.cajas) {
       const pre = $('pre', c); const abajo = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
       pre.textContent = s.texto; if (abajo) pre.scrollTop = pre.scrollHeight;
+      if (s.estado !== r.estado + r.posicion) $('.estado', c).outerHTML = etiquetaEstado(r);
     }
+    s.estado = r.estado + r.posicion;
     if (r.terminado) {
       s.activo = false;
-      const ok = r.codigo === 0;
       for (const c of s.cajas) {
-        $('.estado', c).outerHTML = ok ? '<span class="estado ok"><span class="punto"></span>Terminado</span>' : `<span class="estado mal"><span class="punto"></span>Terminado con error (${r.codigo})</span>`;
+        $('.estado', c).outerHTML = etiquetaEstado(r);
         c.querySelector('button.peligro')?.remove();
         accionesSalida(s.texto, $('.acciones', c), s.extra);
       }
@@ -308,7 +324,7 @@ P.corregir = v => {
       const a = f.leer(); const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', '));
       if (!a.Proyecto) a.Proyecto = 'SIN_PROYECTO';
       const nombre = a.Ruta.split('\\').filter(Boolean).pop();
-      lanzar('corregir', a, 'Corregir ' + nombre, salida, (txt) => despues(txt, a.Ruta, salida));
+      lanzar('corregir', a, 'Corregir ' + nombre, salida, (txt, cod) => cod === 0 && despues(txt, a.Ruta, salida));
     };
   };
   const muchos = () => {
@@ -316,7 +332,7 @@ P.corregir = v => {
     const f = formulario(CAMPOS.corregir_carpeta.campos);
     const t = h('<div class="tarjeta"><div class="aviso">Corrige todas las entregas que haya dentro de la carpeta, una detrás de otra. Con muchos alumnos puede tardar bastante: puedes seguir usando la app mientras tanto.</div></div>'); t.append(f);
     const ir2 = h('<div class="fila"><button class="b p">▶ Corregir todos</button></div>'); t.append(ir2); zona.append(t);
-    $('button', ir2).onclick = () => { const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', ')); const a = f.leer(); lanzar('corregir_carpeta', a, 'Corregir carpeta ' + a.Carpeta.split('\\').pop(), salida, (txt) => despues(txt, a.Carpeta, salida)); };
+    $('button', ir2).onclick = () => { const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', ')); const a = f.leer(); lanzar('corregir_carpeta', a, 'Corregir carpeta ' + a.Carpeta.split('\\').pop(), salida, (txt, cod) => cod === 0 && despues(txt, a.Carpeta, salida)); };
   };
   b1.onclick = uno; b2.onclick = muchos; uno();
 };
@@ -518,6 +534,12 @@ function comando(k, a) {
 const hist = JSON.parse(localStorage.getItem('pi_hist') || '[]');
 P.consola = v => {
   v.append(h(`<div><h2>Consola</h2><p class="sub">Escribe cualquier comando de PowerShell. Se ejecuta en la carpeta de la skill. Cada comando va aparte (las variables no se guardan de uno a otro).</p></div>`));
+  if (!E.consola) {
+    v.append(h(`<div class="tarjeta"><h3>🔒 La consola está desactivada</h3><p>Por seguridad, la consola solo funciona si abres la app con <b>ABRIR APP CON CONSOLA.bat</b>. Así nadie puede ejecutar comandos por error.</p>
+      <p class="dato">Todo lo demás (corregir, proyectos, herramientas) funciona igual sin consola. Cuando está activada, cada comando se apunta en un registro.</p></div>`));
+    return;
+  }
+  v.append(h('<div class="aviso">⚠ La consola ejecuta cualquier comando en este ordenador, y cada comando queda apuntado en un registro.</div>'));
   const t = h(`<div class="tarjeta"><div class="fila"><input type="text" placeholder="Ejemplo: Get-ChildItem scripts   ·   & .\\scripts\\datos.ps1" style="font-family:Consolas,monospace"><button class="b p">▶</button></div>
     <div class="fila" style="margin-top:10px"><span class="dato">Rápidos:</span></div></div>`);
   const inp = $('input', t); let pos = hist.length;
@@ -547,7 +569,7 @@ P.trabajos = v => {
   if (!tr.length) { t.append(h('<p class="vacio">Todavía no has lanzado nada.</p>')); return; }
   const tabla = h('<table><thead><tr><th>Trabajo</th><th>Empezó</th><th>Estado</th></tr></thead><tbody></tbody></table>');
   for (const j of tr) {
-    const est = !j.terminado ? '<span class="estado run"><span class="punto"></span>En marcha</span>' : j.codigo === 0 ? '<span class="estado ok"><span class="punto"></span>Terminado</span>' : `<span class="estado mal"><span class="punto"></span>Error (${j.codigo})</span>`;
+    const est = etiquetaEstado(j);
     const fila = h(`<tr class="click"><td>${esc(j.titulo)}</td><td>${esc(j.inicio)}</td><td>${est}</td></tr>`);
     fila.onclick = () => { salida.innerHTML = ''; seguir(j.id, j.titulo, salida); };
     $('tbody', tabla).append(fila);

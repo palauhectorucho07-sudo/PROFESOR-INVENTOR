@@ -41,4 +41,6 @@ try {
   Escribir ("ERROR: " + $_.Exception.Message)
   $codigo = 1
 }
+# Marca de fin con el codigo: asi el servidor sabe como acabo aunque se haya cerrado y vuelto a abrir mientras tanto
+[IO.File]::WriteAllText($Peticion + '.fin', [string]$codigo)
 exit $codigo

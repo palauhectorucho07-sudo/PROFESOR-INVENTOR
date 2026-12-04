@@ -33,10 +33,15 @@ Doble clic en **`ABRIR APP.bat`** (o en el acceso directo **Profesor Inventor** 
 | Proyectos | Crear un proyecto o añadirle rúbrica, planos y modelo de referencia |
 | Correcciones | Leer todas las correcciones hechas, con sus archivos e imágenes |
 | Herramientas | Todos los programas de `scripts/` con un formulario cada uno, y «Copiar como comando» |
-| Consola | Cualquier comando de PowerShell |
-| Trabajos | Lo que está en marcha, su salida en directo y el botón Parar |
+| Consola | Cualquier comando de PowerShell. Desactivada salvo que abras **`ABRIR APP CON CONSOLA.bat`** |
+| Trabajos | Lo que está en marcha o en cola, su salida en directo y el botón Parar |
 
-Solo funciona en este ordenador (`localhost`) y con un código que cambia cada vez que se abre.
+Seguridad y trabajos:
+- Solo funciona en este ordenador (`localhost`) y con un código que cambia cada vez que se abre.
+- Solo lee y abre la carpeta de datos, la skill, las carpetas de trabajo y lo que elijas con los botones; nunca ejecuta programas (`.exe`, `.bat`, `.ps1`…).
+- Los trabajos de Inventor van de uno en uno (los demás esperan en cola). La lista se guarda en `%LOCALAPPDATA%\ProfesorInventor` y se recupera al volver a abrir la app.
+- **Parar** cierra también el Inventor invisible que abrió ese trabajo; el Inventor que tengas abierto tú no se toca.
+- La consola apunta cada comando en `%LOCALAPPDATA%\ProfesorInventor\consola.log`.
 
 ## Qué hay dentro
 | Carpeta / archivo | Para qué sirve |

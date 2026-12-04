@@ -1,23 +1,52 @@
 # Servidor local de la app PROFESOR INVENTOR: sirve la pagina (index.html) y ejecuta los scripts de la skill.
 # Solo escucha en localhost y cada peticion lleva un codigo secreto que cambia cada vez que se arranca.
-# Uso: doble clic en "ABRIR APP.bat" (o: powershell -ExecutionPolicy Bypass -File app\servidor.ps1 [-Puerto 8765] [-NoAbrir])
-param([int]$Puerto = 8765, [switch]$NoAbrir)
+# Uso: doble clic en "ABRIR APP.bat" (o: powershell -ExecutionPolicy Bypass -File app\servidor.ps1 [-Puerto 8765] [-NoAbrir] [-Consola])
+#   -Consola: activa la pagina Consola (ejecuta cualquier comando de PowerShell). Desactivada si no se pide.
+param([int]$Puerto = 8765, [switch]$NoAbrir, [switch]$Consola)
 $ErrorActionPreference = 'Stop'
 $app = Split-Path -Parent $MyInvocation.MyCommand.Path
 $raiz = Split-Path -Parent $app
 $scripts = Join-Path $raiz 'scripts'
 $datos = [string](@(& (Join-Path $scripts 'datos.ps1')) | Select-Object -Last 1)
-$trabajosDir = Join-Path $env:TEMP 'profesor_inventor_app'
-New-Item -ItemType Directory -Force $trabajosDir | Out-Null
+$trabajosDir = Join-Path $env:TEMP 'profesor_inventor_app'          # donde dejan su resultado las herramientas por defecto
+$estadoDir = Join-Path $env:LOCALAPPDATA 'ProfesorInventor'          # lista de trabajos, logs y registro de la consola
+$logsDir = Join-Path $estadoDir 'trabajos'
+foreach ($d in $trabajosDir, $logsDir) { New-Item -ItemType Directory -Force $d | Out-Null }
+$estadoArchivo = Join-Path $estadoDir 'trabajos.json'
+$registroConsola = Join-Path $estadoDir 'consola.log'
 $token = [guid]::NewGuid().ToString('N')
-$jobs = [ordered]@{}
-$n = 0
 $utf8 = New-Object Text.UTF8Encoding $false
+$jobs = [ordered]@{}     # id -> trabajo (se guarda en trabajos.json)
+$procs = @{}             # id -> proceso, solo los lanzados en esta sesion
+$n = 0
+$finales = 'ok', 'error', 'parado', 'interrumpido'
 
-# Scripts que se pueden lanzar desde la pagina (nombre -> archivo)
+# Scripts que se pueden lanzar desde la pagina (nombre -> archivo) y cuales usan Inventor (van de uno en uno)
 $permitidos = @{}
 foreach ($s in 'corregir', 'corregir_carpeta', 'corregir_ensamblaje', 'estudiar_carpeta', 'comparar_geometria', 'medir', 'pdf_a_png', 'recortar_cajetin', 'proyecto', 'datos') { $permitidos[$s] = Join-Path $scripts "$s.ps1" }
 $permitidos['INSTALAR'] = Join-Path $raiz 'INSTALAR.ps1'
+$conInventor = 'corregir', 'corregir_carpeta', 'corregir_ensamblaje', 'estudiar_carpeta', 'comparar_geometria', 'medir'
+
+# --- Rutas que la pagina puede leer, listar y abrir ---
+# Fijas: datos, la skill y las carpetas de trabajo. Ademas, lo que se elige en la ventana de elegir y donde guardan su resultado los trabajos.
+$raices = New-Object 'Collections.Generic.List[string]'
+foreach ($r in $datos, $raiz, $trabajosDir, $estadoDir, (Join-Path $env:TEMP 'correccion_inventor'), (Join-Path $env:TEMP 'tolva_out')) { if ($r) { $raices.Add([IO.Path]::GetFullPath($r).TrimEnd('\')) } }
+$extra = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+$extensionesAbrir = '.md', '.txt', '.log', '.csv', '.json', '.png', '.jpg', '.jpeg', '.gif', '.pdf', '.ipt', '.iam', '.idw', '.dwg', '.ipj', '.zip', '.docx', '.doc', '.xlsx', '.xls'
+function Completa([string]$r) {
+  if (-not $r) { return $null }
+  try { $f = [IO.Path]::GetFullPath($r).TrimEnd('\') } catch { return $null }
+  if ($f -match '^\\\\' -or $f.IndexOf(':', 2) -ge 0) { return $null }   # ni rutas de red ni flujos alternativos
+  return $f
+}
+function Autorizar([string]$r) { $f = Completa $r; if ($f) { [void]$extra.Add($f) } }
+function Permitida([string]$r) {
+  $f = Completa $r; if (-not $f) { return $false }
+  foreach ($b in @($raices) + @($extra)) {
+    if ($f.Equals($b, [StringComparison]::OrdinalIgnoreCase) -or $f.StartsWith($b + '\', [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  }
+  return $false
+}
 
 # --- Arranque del servidor (busca un puerto libre) ---
 $listener = $null
@@ -51,7 +80,7 @@ function LeerCuerpo($ctx) {
 }
 function Tipo($ruta) {
   switch ([IO.Path]::GetExtension($ruta).ToLower()) {
-    '.png' { 'image/png' } '.jpg' { 'image/jpeg' } '.jpeg' { 'image/jpeg' } '.gif' { 'image/gif' } '.svg' { 'image/svg+xml' }
+    '.png' { 'image/png' } '.jpg' { 'image/jpeg' } '.jpeg' { 'image/jpeg' } '.gif' { 'image/gif' }
     '.pdf' { 'application/pdf' } default { 'text/plain; charset=utf-8' }
   }
 }
@@ -87,28 +116,130 @@ function Correcciones() {
   return , @($res | Sort-Object { $_.fecha } -Descending)
 }
 
-function Resumen($j) {
-  $fin = $j.proc.HasExited
-  [ordered]@{ id = $j.id; titulo = $j.titulo; inicio = $j.inicio; terminado = $fin; codigo = $(if ($fin) { $j.proc.ExitCode } else { $null }) }
+# ---------------- Trabajos: guardados en disco, con cola para Inventor ----------------
+# Estados: cola -> marcha -> ok | error | parado | interrumpido (el proceso desaparecio sin terminar)
+function Ahora { (Get-Date).ToString('s') }
+function Hora([string]$s) {
+  if (-not $s) { return '' }
+  $d = [datetime]$s
+  if ($d.Date -eq (Get-Date).Date) { $d.ToString('HH:mm:ss') } else { $d.ToString('dd/MM HH:mm') }
+}
+function Guardar { [IO.File]::WriteAllText($estadoArchivo, (ConvertTo-Json -InputObject @($jobs.Values) -Depth 6), $utf8) }
+
+function Cargar {
+  $limite = (Get-Date).AddDays(-30)
+  Get-ChildItem -LiteralPath $logsDir -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt $limite } | Remove-Item -Force -ErrorAction SilentlyContinue
+  if (-not (Test-Path -LiteralPath $estadoArchivo)) { return }
+  try { $lista = [IO.File]::ReadAllText($estadoArchivo, [Text.Encoding]::UTF8) | ConvertFrom-Json }
+  catch { Write-Host "AVISO: no se ha podido leer la lista de trabajos ($estadoArchivo). Se empieza vacia."; return }
+  foreach ($o in @($lista)) {
+    if (-not $o) { continue }
+    $h = @{}; foreach ($p in $o.PSObject.Properties) { $h[$p.Name] = $p.Value }
+    if ($finales -contains $h.estado -and [datetime]$h.creado -lt $limite) { continue }
+    $h.salidas = @($h.salidas | Where-Object { $_ })
+    $jobs[[string]$h.id] = $h
+    foreach ($s in $h.salidas) { Autorizar $s }
+    $num = 0; if ([int]::TryParse(([string]$h.id -replace '^t', ''), [ref]$num) -and $num -gt $script:n) { $script:n = $num }
+  }
 }
 
-function Lanzar([string]$titulo, $peticion) {
-  $script:n++
-  $id = "t$script:n"
-  $log = Join-Path $trabajosDir "$id`_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
-  [IO.File]::WriteAllText($log, '', $utf8)
-  $peticion['log'] = $log
-  $req = [IO.Path]::ChangeExtension($log, '.json')
-  [IO.File]::WriteAllText($req, (ConvertTo-Json -InputObject $peticion -Depth 6), $utf8)
+function Vivo($j) {
+  $p = $procs[$j.id]
+  if ($p) { return -not $p.HasExited }
+  if (-not $j.pid) { return $false }
+  try {
+    $q = Get-Process -Id $j.pid -ErrorAction Stop
+    return ($q.StartTime.ToString('s') -eq [string]$j.pidInicio)    # el mismo numero puede ser ya otro programa
+  } catch { return $false }
+}
+
+function Arrancar($j) {
   $psi = New-Object Diagnostics.ProcessStartInfo 'powershell.exe'
-  $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $app 'ejecutar.ps1') + '" -Peticion "' + $req + '"'
+  $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $app 'ejecutar.ps1') + '" -Peticion "' + $j.req + '"'
   $psi.UseShellExecute = $false
   $psi.CreateNoWindow = $true
   $psi.WorkingDirectory = $raiz
-  $proc = [Diagnostics.Process]::Start($psi)
-  $jobs[$id] = @{ id = $id; titulo = $titulo; log = $log; proc = $proc; inicio = (Get-Date -Format 'HH:mm:ss') }
-  Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $id  $titulo"
+  $p = [Diagnostics.Process]::Start($psi)
+  $procs[$j.id] = $p
+  $j.pid = $p.Id
+  try { $j.pidInicio = $p.StartTime.ToString('s') } catch { $j.pidInicio = '' }
+  $j.inicio = Ahora
+  $j.estado = 'marcha'
+  Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $($j.id)  $($j.titulo)"
+}
+
+function InventorOcupado { @($jobs.Values | Where-Object { $_.estado -eq 'marcha' -and $_.inventor }).Count -gt 0 }
+
+# Mira como van los trabajos en marcha y arranca los de la cola que puedan empezar
+function Revisar {
+  $cambio = $false
+  foreach ($j in @($jobs.Values | Where-Object { $_.estado -eq 'marcha' })) {
+    $fin = $j.req + '.fin'
+    if (Test-Path -LiteralPath $fin) {
+      $c = 1; [void][int]::TryParse(([IO.File]::ReadAllText($fin)).Trim(), [ref]$c)
+      $j.codigo = $c; $j.estado = $(if ($c -eq 0) { 'ok' } else { 'error' }); $j.fin = Ahora; $cambio = $true
+      $procs.Remove($j.id)
+    } elseif (-not (Vivo $j)) {
+      if (Test-Path -LiteralPath $fin) { continue }      # acaba de terminar: se recoge en la siguiente vuelta
+      $j.estado = 'interrumpido'; $j.fin = Ahora; $cambio = $true
+      [IO.File]::AppendAllText($j.log, "`r`nINTERRUMPIDO: el proceso se cerro sin terminar.`r`n", $utf8)
+      $procs.Remove($j.id)
+    }
+  }
+  $ocupado = InventorOcupado
+  foreach ($j in @($jobs.Values | Where-Object { $_.estado -eq 'cola' })) {
+    if ($j.inventor) { if ($ocupado) { continue }; $ocupado = $true }
+    Arrancar $j; $cambio = $true
+  }
+  if ($cambio) { Guardar }
+}
+
+function Crear([string]$titulo, [string]$nombre, $peticion, [string[]]$salidas) {
+  $script:n++
+  $id = "t$script:n"
+  $base = Join-Path $logsDir ("$id`_" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+  $peticion['log'] = "$base.log"
+  [IO.File]::WriteAllText("$base.json", (ConvertTo-Json -InputObject $peticion -Depth 6), $utf8)
+  $inv = $conInventor -contains $nombre
+  $msg = ''; if ($inv -and (InventorOcupado)) { $msg = "EN COLA: empieza cuando acabe el trabajo de Inventor que esta en marcha.`r`n`r`n" }
+  [IO.File]::WriteAllText("$base.log", $msg, $utf8)
+  $j = @{ id = $id; titulo = $titulo; script = $nombre; inventor = $inv; estado = 'cola'; creado = (Ahora); inicio = ''; fin = ''
+    codigo = $null; log = "$base.log"; req = "$base.json"; pid = 0; pidInicio = ''; salidas = @($salidas | Where-Object { $_ }) }
+  $jobs[$id] = $j
+  foreach ($s in $j.salidas) { Autorizar $s }
+  Revisar
+  Guardar
   return $id
+}
+
+function Parar($j) {
+  if ($finales -contains $j.estado) { return 'Ese trabajo ya habia terminado.' }
+  if ($j.estado -eq 'cola') {
+    $j.estado = 'parado'; $j.fin = Ahora; Guardar
+    [IO.File]::AppendAllText($j.log, "PARADO: se ha quitado de la cola sin empezar.`r`n", $utf8)
+    return 'Quitado de la cola.'
+  }
+  if (Vivo $j) { & taskkill.exe /PID $j.pid /T /F | Out-Null }
+  # Inventor lo abre COM fuera del arbol de procesos: se cierra el Inventor INVISIBLE que empezo despues que este trabajo.
+  # Un Inventor con ventana (el que usa la persona) no se toca nunca.
+  $cerrados = 0
+  if ($j.inventor -and $j.inicio) {
+    $desde = ([datetime]$j.inicio).AddSeconds(-2)
+    foreach ($p in @(Get-Process Inventor -ErrorAction SilentlyContinue)) {
+      try { if ($p.StartTime -ge $desde -and $p.MainWindowHandle -eq [IntPtr]::Zero) { Stop-Process -Id $p.Id -Force; $cerrados++ } } catch { }
+    }
+  }
+  $j.estado = 'parado'; $j.fin = Ahora; $procs.Remove($j.id); Guardar
+  $txt = 'Parado.'; if ($cerrados) { $txt += " Se ha cerrado el Inventor invisible que habia abierto ($cerrados)." }
+  [IO.File]::AppendAllText($j.log, "`r`nPARADO desde la app. $txt`r`n", $utf8)
+  return $txt
+}
+
+function Resumen($j) {
+  $pos = 0
+  if ($j.estado -eq 'cola' -and $j.inventor) { $pos = 1 + @($jobs.Values | Where-Object { $_.estado -eq 'cola' -and $_.inventor -and [string]$_.creado -lt [string]$j.creado }).Count }
+  $ini = $j.inicio; if (-not $ini) { $ini = $j.creado }
+  [ordered]@{ id = $j.id; titulo = $j.titulo; estado = $j.estado; inicio = (Hora $ini); terminado = ($finales -contains $j.estado); codigo = $j.codigo; posicion = $pos; inventor = [bool]$j.inventor }
 }
 
 function Dialogo($d) {
@@ -116,13 +247,14 @@ function Dialogo($d) {
   $filtro = [string]$d.filtro
   if (-not $filtro) { $filtro = 'Todos los archivos|*.*' }
   $multi = if ($d.tipo -eq 'archivos') { '$true' } else { '$false' }
+  $tipo = if ($d.tipo -eq 'carpeta') { 'carpeta' } else { 'archivo' }
   $code = @"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 `$f = New-Object Windows.Forms.Form -Property @{ TopMost = `$true; ShowInTaskbar = `$false; Opacity = 0 }
 `$f.Show(); `$f.Activate()
 `$ini = '$($ini.Replace("'", "''"))'
-if ('$($d.tipo)' -eq 'carpeta') {
+if ('$tipo' -eq 'carpeta') {
   `$dl = New-Object Windows.Forms.FolderBrowserDialog
   `$dl.Description = 'Elige una carpeta'
   `$dl.ShowNewFolderButton = `$true
@@ -144,8 +276,12 @@ if ('$($d.tipo)' -eq 'carpeta') {
   $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
   $pr = [Diagnostics.Process]::Start($psi)
   $out = $pr.StandardOutput.ReadToEnd(); $pr.WaitForExit()
-  return , @($out -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+  $rutas = @($out -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+  foreach ($r in $rutas) { Autorizar $r }      # lo que elige la persona se puede ver y abrir despues
+  return , $rutas
 }
+
+function NoPermitida($ctx, $f) { EnviarJson $ctx @{ error = "La app no puede abrir esa ruta: $f. Solo la carpeta de datos, la skill, las carpetas de trabajo y lo que elijas con los botones Archivo o Carpeta." } 403 }
 
 function Atender($ctx) {
   $req = $ctx.Request
@@ -167,7 +303,8 @@ function Atender($ctx) {
   switch ($ruta) {
     '/api/estado' {
       $inv = [bool](Get-Process Inventor -ErrorAction SilentlyContinue)
-      EnviarJson $ctx ([ordered]@{ datos = $datos; raiz = $raiz; temp = $trabajosDir; inventor = $inv; proyectos = (Proyectos); trabajos = @($jobs.Values | ForEach-Object { Resumen $_ }) })
+      EnviarJson $ctx ([ordered]@{ datos = $datos; raiz = $raiz; temp = $trabajosDir; inventor = $inv; consola = [bool]$Consola
+          proyectos = (Proyectos); trabajos = @($jobs.Values | ForEach-Object { Resumen $_ }) })
     }
     '/api/correcciones' { EnviarJson $ctx @{ lista = (Correcciones) } }
     '/api/ejecutar' {
@@ -176,39 +313,43 @@ function Atender($ctx) {
       if (-not $permitidos.ContainsKey($s)) { EnviarJson $ctx @{ error = "Script no permitido: $s" } 400; return }
       $args2 = [ordered]@{}
       if ($b.args) { foreach ($pp in $b.args.PSObject.Properties) { if ($pp.Name -notmatch '^[A-Za-z]\w*$') { continue }; $args2[$pp.Name] = $pp.Value } }
-      $id = Lanzar ([string]$b.titulo) ([ordered]@{ modo = 'script'; script = $permitidos[$s]; args = $args2 })
+      $salidas = @(foreach ($k in @($args2.Keys)) { if ($k -in 'out', 'Salida', 'Destino' -and $args2[$k] -is [string] -and $args2[$k].Trim()) { $args2[$k].Trim() } })
+      $id = Crear ([string]$b.titulo) $s ([ordered]@{ modo = 'script'; script = $permitidos[$s]; args = $args2 }) $salidas
       EnviarJson $ctx @{ id = $id }
     }
     '/api/consola' {
+      if (-not $Consola) { EnviarJson $ctx @{ error = 'La consola esta desactivada. Para usarla, abre la app con "ABRIR APP CON CONSOLA.bat".' } 403; return }
       $b = LeerCuerpo $ctx
       $c = [string]$b.comando
       if (-not $c.Trim()) { EnviarJson $ctx @{ error = 'Escribe un comando' } 400; return }
-      $id = Lanzar ("Consola: " + $c) ([ordered]@{ modo = 'consola'; comando = $c; dir = $raiz })
+      [IO.File]::AppendAllText($registroConsola, "$(Ahora)  $env:USERNAME  $c`r`n", $utf8)
+      $id = Crear ("Consola: " + $c) 'consola' ([ordered]@{ modo = 'consola'; comando = $c; dir = $raiz }) @()
       EnviarJson $ctx @{ id = $id }
     }
     '/api/trabajo' {
       $j = $jobs[[string]$q['id']]
       if (-not $j) { EnviarJson $ctx @{ error = 'No existe ese trabajo' } 404; return }
       $desde = 0; [void][long]::TryParse([string]$q['desde'], [ref]$desde)
-      $fin = $j.proc.HasExited
       $texto = ''; $hasta = $desde
-      $fs = [IO.File]::Open($j.log, 'Open', 'Read', 'ReadWrite')
-      try {
-        if ($fs.Length -gt $desde) { $fs.Seek($desde, 'Begin') | Out-Null; $buf = New-Object byte[] ($fs.Length - $desde); $leidos = $fs.Read($buf, 0, $buf.Length); $hasta = $desde + $leidos; $texto = $utf8.GetString($buf, 0, $leidos) }
-      } finally { $fs.Close() }
+      if (Test-Path -LiteralPath $j.log) {
+        $fs = [IO.File]::Open($j.log, 'Open', 'Read', 'ReadWrite')
+        try {
+          if ($fs.Length -gt $desde) { $fs.Seek($desde, 'Begin') | Out-Null; $buf = New-Object byte[] ($fs.Length - $desde); $leidos = $fs.Read($buf, 0, $buf.Length); $hasta = $desde + $leidos; $texto = $utf8.GetString($buf, 0, $leidos) }
+        } finally { $fs.Close() }
+      }
       $r = Resumen $j; $r['texto'] = $texto; $r['desde'] = $hasta
-      if (-not $fin) { $r['terminado'] = $false }
       EnviarJson $ctx $r
     }
     '/api/parar' {
       $b = LeerCuerpo $ctx
       $j = $jobs[[string]$b.id]
-      if ($j -and -not $j.proc.HasExited) { & taskkill.exe /PID $j.proc.Id /T /F | Out-Null }
-      EnviarJson $ctx @{ ok = $true }
+      if (-not $j) { EnviarJson $ctx @{ error = 'No existe ese trabajo' } 404; return }
+      EnviarJson $ctx @{ ok = $true; mensaje = (Parar $j) }
     }
     '/api/dialogo' { EnviarJson $ctx @{ rutas = (Dialogo (LeerCuerpo $ctx)) } }
     '/api/listar' {
       $d = [string]$q['ruta']
+      if (-not (Permitida $d)) { NoPermitida $ctx $d; return }
       if (-not (Test-Path -LiteralPath $d -PathType Container)) { EnviarJson $ctx @{ error = "No existe la carpeta: $d" } 404; return }
       $car = @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue | ForEach-Object { [ordered]@{ nombre = $_.Name; ruta = $_.FullName } })
       $arc = @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | ForEach-Object { [ordered]@{ nombre = $_.Name; ruta = $_.FullName; kb = [math]::Ceiling($_.Length / 1KB); fecha = $_.LastWriteTime.ToString('yyyy-MM-dd HH:mm') } })
@@ -216,6 +357,7 @@ function Atender($ctx) {
     }
     '/api/archivo' {
       $f = [string]$q['ruta']
+      if (-not (Permitida $f)) { Enviar $ctx 403 ($utf8.GetBytes("La app no puede leer esa ruta: $f")) 'text/plain; charset=utf-8'; return }
       if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Enviar $ctx 404 ($utf8.GetBytes("No existe: $f")) 'text/plain; charset=utf-8'; return }
       if ((Get-Item -LiteralPath $f).Length -gt 50MB) { Enviar $ctx 413 ($utf8.GetBytes('Archivo demasiado grande')) 'text/plain'; return }
       Enviar $ctx 200 ([IO.File]::ReadAllBytes($f)) (Tipo $f)
@@ -223,23 +365,33 @@ function Atender($ctx) {
     '/api/abrir' {
       $b = LeerCuerpo $ctx
       $f = [string]$b.ruta
-      if (Test-Path -LiteralPath $f) { Invoke-Item -LiteralPath $f; EnviarJson $ctx @{ ok = $true } } else { EnviarJson $ctx @{ error = "No existe: $f" } 404 }
+      if (-not (Permitida $f)) { NoPermitida $ctx $f; return }
+      if (Test-Path -LiteralPath $f -PathType Container) { Start-Process explorer.exe -ArgumentList ('"' + (Completa $f) + '"'); EnviarJson $ctx @{ ok = $true }; return }
+      if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { EnviarJson $ctx @{ error = "No existe: $f" } 404; return }
+      # Solo documentos: un .exe, .bat, .ps1, .lnk... nunca se ejecuta desde la app
+      if ($extensionesAbrir -notcontains [IO.Path]::GetExtension($f).ToLower()) { EnviarJson $ctx @{ error = "Por seguridad, la app no abre archivos $([IO.Path]::GetExtension($f)). Abre su carpeta." } 403; return }
+      Invoke-Item -LiteralPath $f; EnviarJson $ctx @{ ok = $true }
     }
     default { EnviarJson $ctx @{ error = "No existe: $ruta" } 404 }
   }
 }
 
+Cargar
+try { Revisar } catch { Write-Host "AVISO al revisar trabajos: $($_.Exception.Message)" }
 Write-Host ""
 Write-Host "  PROFESOR INVENTOR - app abierta en $url"
+Write-Host "  Consola: $(if ($Consola) { 'ACTIVADA (cada comando se apunta en ' + $registroConsola + ')' } else { 'desactivada' })"
 Write-Host "  Deja esta ventana abierta mientras uses la app. Para cerrarla: Ctrl+C o cierra la ventana."
+Write-Host "  Los trabajos en marcha siguen aunque la cierres, y la app los recupera al volver a abrirla."
 Write-Host ""
 if (-not $NoAbrir) { Start-Process $url }
 
 try {
   while ($listener.IsListening) {
     $tarea = $listener.GetContextAsync()
-    while (-not $tarea.AsyncWaitHandle.WaitOne(300)) { }
+    while (-not $tarea.AsyncWaitHandle.WaitOne(500)) { try { Revisar } catch { Write-Host "AVISO al revisar trabajos: $($_.Exception.Message)" } }
     $ctx = $tarea.GetAwaiter().GetResult()
+    try { Revisar } catch { }
     try { Atender $ctx }
     catch {
       Write-Host "ERROR: $($_.Exception.Message)"
