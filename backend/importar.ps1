@@ -1,4 +1,5 @@
 # Importa a Supabase lo que hoy esta en la carpeta de datos (Documentos\PROFESOR INVENTOR). En el PC no borra ni cambia nada.
+# - Tambien sube los planos, la rubrica y el modelo de referencia de cada proyecto (no las entregas de los alumnos).
 # - Los alumnos se suben con un codigo (A001, A002...). La lista codigo -> nombre se guarda SOLO en el PC: <datos>\alumnos_codigos.csv
 #   (puedes anadir variantes de un nombre en la columna "variantes", separadas por |, y volver a importar).
 # - Antes de subir, se quitan los nombres de alumnos, los autores de las iProperties y la carpeta de usuario de las rutas.
@@ -39,6 +40,32 @@ function Subir([string]$tabla, $filas) {
 function Sumar([string]$tabla, [int]$n) { if (-not $cuentas.Contains($tabla)) { $cuentas[$tabla] = 0 }; $cuentas[$tabla] += $n }
 function Borrar([string]$tabla, [string]$filtro) { if (-not $Prueba) { Api 'DELETE' "$tabla`?$filtro" $null } }
 
+# Sube los planos, la rubrica y el modelo de referencia al almacen privado "proyectos" (para verlos desde la web).
+# Las entregas de los alumnos NO se suben. La ruta no cambia entre importaciones, asi que se sobrescribe.
+function SubirArchivos($carpeta, [string]$proyId, [string]$nombre) {
+  $filas = @()
+  $tipos = @{ planos = 'plano'; rubrica = 'rubrica'; referencia = 'referencia' }
+  foreach ($sub in 'planos', 'rubrica', 'referencia') {
+    $base = Join-Path $carpeta $sub
+    if (-not (Test-Path -LiteralPath $base)) { continue }
+    # De "planos" solo los archivos sueltos: planos\png son imagenes sacadas del mismo PDF
+    $archivos = @(Get-ChildItem -LiteralPath $base -File -Recurse:($sub -ne 'planos') | Where-Object { $_.FullName -notmatch '\\(OldVersions|Design Data)\\' })
+    foreach ($f in $archivos) {
+      if ($f.Length -gt 50MB) { Write-Host "  AVISO: no se sube $($f.Name): pasa de 50 MB"; continue }
+      $rel = $f.FullName.Substring($base.Length + 1)
+      $limpio = ((Simple (Ocultar $rel)) -replace '[^a-z0-9._-]', '_')      # el almacen no admite tildes ni espacios raros
+      $ruta = "$uid/$((Huella $nombre).Substring(0, 16))/$sub/$((Huella $rel).Substring(0, 6))_$limpio"
+      if (-not $Prueba) {
+        $mime = switch ($f.Extension.ToLower()) { '.pdf' { 'application/pdf' } '.png' { 'image/png' } '.jpg' { 'image/jpeg' } '.jpeg' { 'image/jpeg' } default { 'application/octet-stream' } }
+        try { Invoke-WebRequest -Method Post -Uri "$nubeUrl/storage/v1/object/proyectos/$ruta" -InFile $f.FullName -ContentType $mime -UseBasicParsing -TimeoutSec 600 -Headers @{ apikey = $nubeClave; Authorization = "Bearer $(TokenNube)"; 'x-upsert' = 'true' } | Out-Null }
+        catch { Write-Host "  AVISO: no se ha podido subir $($f.Name): $(ErrorWeb $_)"; continue }
+      }
+      $filas += , @{ id = (Id); proyecto_id = $proyId; tipo = $tipos[$sub]; ruta_almacen = $ruta; nombre = (Ocultar $f.Name); bytes = $f.Length }
+    }
+  }
+  Subir 'proyecto_archivos' $filas
+}
+
 # ================= 1. Leer todos los historiales para conocer a los alumnos =================
 $proyectosDir = @(Get-ChildItem -LiteralPath (Join-Path $Datos 'proyectos') -Directory -ErrorAction SilentlyContinue)
 $historiales = @{}
@@ -62,6 +89,7 @@ PrepararOcultar
 if ($mapaCambiado) { GuardarAlumnos; Write-Host "Lista de codigos de alumnos (solo en este PC): $mapaCsv" }
 
 if ($Prueba) { Write-Host "MODO PRUEBA: solo se lee y se cuenta; no se conecta a Supabase." } else { Entrar }
+$uid = if ($Prueba) { 'prueba' } else { [string](Nube 'GET' 'auth/v1/user' $null).id }   # carpeta de cada cuenta en el almacen
 
 # ================= 2. Lo general: errores y criterios =================
 Borrar 'criterios' 'proyecto_id=is.null'
@@ -87,6 +115,7 @@ foreach ($pd in $proyectosDir) {
   $ficha = Lineas (Leer (Join-Path $pd.FullName 'ficha.md'))
   $rec = [string](@($ficha | Where-Object { $_ -match '^Se reconoce por:' }) | Select-Object -First 1) -replace '^Se reconoce por:\s*', ''
   Subir 'proyectos' @(@{ id = $proyId; nombre = $nombre; se_reconoce_por = (Ocultar (Vacio $rec)) })
+  SubirArchivos $pd.FullName $proyId $nombre
 
   # --- Piezas del plano (ficha) + medidas ---
   $piezas = New-Object Collections.Generic.List[object]

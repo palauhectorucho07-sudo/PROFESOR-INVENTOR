@@ -49,6 +49,8 @@ Seguridad y trabajos:
   - `-Prueba`: solo cuenta, sin conectarse.
   - `-CrearCuenta`: la primera vez.
   - Sin nada: entra e importa (si el PC está conectado, usa esa sesión). Se puede repetir.
+  - También sube los planos, la rúbrica y el modelo de referencia de cada proyecto. Las entregas de los alumnos no se suben.
+- **Web** (`docs/app/`, en GitHub Pages: https://palauhectorucho07-sudo.github.io/PROFESOR-INVENTOR/app/): entras con tu cuenta y ves correcciones, análisis, proyectos, planos y trabajos desde cualquier ordenador o móvil. Funciona con el PC apagado. Es de consulta: analizar una pieza nueva necesita el PC con Inventor.
 - `backend/conectar.ps1`: conecta el PC que tiene Inventor con tu cuenta. Pide correo y contraseña una vez; la contraseña no se guarda, solo la sesión, cifrada para tu usuario de Windows. Con `-Desconectar` se quita.
 - Con el PC conectado y la app abierta:
   - Coge los trabajos pendientes de la tabla `trabajos`, de uno en uno, y salen en la página Trabajos con ☁.

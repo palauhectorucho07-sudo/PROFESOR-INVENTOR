@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Profesor Inventor · Mis correcciones</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="entrar" class="entrar" hidden>
+  <form class="tarjeta" id="f-entrar">
+    <h1>🎓 Profesor Inventor</h1>
+    <p class="sub">Entra para ver tus correcciones.</p>
+    <label class="campo"><span>Correo</span><input type="email" name="correo" autocomplete="username" required></label>
+    <label class="campo"><span>Contraseña</span><input type="password" name="clave" autocomplete="current-password" required></label>
+    <button class="b p" type="submit">Entrar</button>
+    <p class="error" id="e-entrar"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <nav>
+    <h1>🎓 Profesor Inventor<small id="quien"></small></h1>
+    <a href="#inicio" data-p="inicio">🏠 <span>Inicio</span></a>
+    <a href="#correcciones" data-p="correcciones">📋 <span>Correcciones</span></a>
+    <a href="#analisis" data-p="analisis">🔍 <span>Análisis</span></a>
+    <a href="#proyectos" data-p="proyectos">📁 <span>Proyectos</span></a>
+    <a href="#trabajos" data-p="trabajos">⏱️ <span>Trabajos</span></a>
+    <button id="salir" class="b">Salir</button>
+  </nav>
+  <main id="vista"></main>
+</div>
+
+<noscript><p>Esta página necesita JavaScript.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="app.js"></script>
+</body>
+</html>
