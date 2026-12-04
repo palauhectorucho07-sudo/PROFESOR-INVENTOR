@@ -23,6 +23,21 @@ Skill de **Claude Code** para corregir trabajos de **Autodesk Inventor** de los 
 
 Lo aprendido (proyectos, rúbricas, errores y correcciones) se guarda en `Documentos\PROFESOR INVENTOR`, fuera de esta carpeta.
 
+## App (sin escribir comandos)
+Doble clic en **`ABRIR APP.bat`** (o en el acceso directo **Profesor Inventor** del escritorio que crea el instalador). Se abre en el navegador y deja una ventana negra abierta: no la cierres mientras la uses.
+
+| Página | Qué hace |
+|---|---|
+| Inicio | Dónde se guarda todo, si Inventor está abierto y los proyectos |
+| Corregir | Elige la entrega (un alumno o una carpeta con muchos) y el proyecto; rellena solos los planos y la referencia. Al acabar te da el comando para pegar en Claude Code |
+| Proyectos | Crear un proyecto o añadirle rúbrica, planos y modelo de referencia |
+| Correcciones | Leer todas las correcciones hechas, con sus archivos e imágenes |
+| Herramientas | Todos los programas de `scripts/` con un formulario cada uno, y «Copiar como comando» |
+| Consola | Cualquier comando de PowerShell |
+| Trabajos | Lo que está en marcha, su salida en directo y el botón Parar |
+
+Solo funciona en este ordenador (`localhost`) y con un código que cambia cada vez que se abre.
+
 ## Qué hay dentro
 | Carpeta / archivo | Para qué sirve |
 |---|---|
@@ -32,4 +47,5 @@ Lo aprendido (proyectos, rúbricas, errores y correcciones) se guarda en `Docume
 | `agente/profesor-inventor.md` | Agente que corrige por grupos de piezas |
 | `scripts/` | Programas de PowerShell que abren Inventor y sacan los datos de cada pieza (`corregir.ps1`, `medir.ps1`…) |
 | `plantillas/` | Fichas vacías que se rellenan con cada proyecto nuevo |
+| `app/`, `ABRIR APP.bat` | La app: servidor local en PowerShell (`servidor.ps1`, `ejecutar.ps1`) y la página (`index.html`) |
 | `INSTALAR.ps1` | Instalador |

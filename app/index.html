@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profesor Inventor</title>
+<style>
+:root {
+  --fondo: #f4f5f7; --panel: #fff; --borde: #dfe2e7; --texto: #1d2330; --suave: #687082;
+  --acento: #e8731c; --acento2: #fdf0e5; --ok: #1f9d55; --mal: #d63a3a; --aviso: #c98a00;
+  --consola: #14171d; --consola-t: #d7dde8; --radio: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #15181e; --panel: #1e222a; --borde: #303643; --texto: #e5e8ee; --suave: #9aa3b5; --acento2: #3a2a1c; --consola: #0d0f13; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); display: flex; min-height: 100vh; }
+nav { width: 220px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--borde); padding: 18px 12px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; }
+nav h1 { font-size: 17px; margin: 0 8px 16px; line-height: 1.25; }
+nav h1 small { display: block; font-weight: 400; color: var(--suave); font-size: 12px; }
+nav button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: 8px; display: flex; gap: 10px; align-items: center; }
+nav button:hover { background: var(--fondo); }
+nav button.activo { background: var(--acento2); color: var(--acento); font-weight: 600; }
+nav .pie { margin-top: auto; font-size: 12px; color: var(--suave); padding: 8px; }
+.insignia { background: var(--acento); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 7px; margin-left: auto; }
+main { flex: 1; padding: 26px 32px 60px; max-width: 1150px; min-width: 0; }
+h2 { margin: 0 0 4px; font-size: 22px; }
+.sub { color: var(--suave); margin: 0 0 20px; }
+.tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px 20px; margin-bottom: 16px; }
+.tarjeta h3 { margin: 0 0 12px; font-size: 16px; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.dato { font-size: 13px; color: var(--suave); }
+.dato b { display: block; font-size: 15px; color: var(--texto); word-break: break-all; }
+label.campo { display: block; margin-bottom: 14px; }
+label.campo > span { display: block; font-weight: 600; margin-bottom: 4px; }
+label.campo > small { display: block; color: var(--suave); font-size: 12.5px; margin-top: 3px; }
+.fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fila > input[type=text], .fila > select, .fila > textarea { flex: 1; min-width: 200px; }
+input[type=text], input[type=number], select, textarea { font: inherit; color: inherit; background: var(--fondo); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; width: 100%; }
+textarea { min-height: 64px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--acento); outline-offset: -1px; }
+button.b { font: inherit; cursor: pointer; border: 1px solid var(--borde); background: var(--panel); color: var(--texto); border-radius: 8px; padding: 7px 13px; white-space: nowrap; }
+button.b:hover { border-color: var(--acento); }
+button.p { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; padding: 9px 18px; }
+button.p:hover { filter: brightness(1.08); }
+button.peligro { color: var(--mal); }
+button:disabled { opacity: .5; cursor: default; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 14px; cursor: pointer; }
+.check input { margin-top: 4px; accent-color: var(--acento); }
+.check small { display: block; color: var(--suave); font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--fondo); }
+pre.log { background: var(--consola); color: var(--consola-t); padding: 12px 14px; border-radius: 8px; font: 12.5px/1.45 Consolas, monospace; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 10px 0 0; }
+.estado { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--fondo); }
+.estado.ok { color: var(--ok); } .estado.mal { color: var(--mal); } .estado.run { color: var(--aviso); }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.run .punto { animation: lat 1s infinite; } @keyframes lat { 50% { opacity: .25; } }
+.aviso { border-left: 4px solid var(--aviso); background: var(--acento2); padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 14px; }
+.pestanas { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.pestanas button { font: inherit; cursor: pointer; border: 1px solid var(--borde); background: var(--panel); color: var(--texto); border-radius: 99px; padding: 6px 14px; }
+.pestanas button.activo { background: var(--acento); color: #fff; border-color: var(--acento); }
+.lista-rutas { font-size: 13px; margin: 6px 0 0; padding: 0; list-style: none; }
+.lista-rutas li { display: flex; gap: 6px; align-items: center; padding: 3px 0; word-break: break-all; }
+.lista-rutas li button { all: unset; cursor: pointer; color: var(--mal); padding: 0 6px; }
+.md { line-height: 1.6; } .md h1 { font-size: 22px; } .md h2 { font-size: 19px; margin-top: 22px; } .md h3 { font-size: 16px; }
+.md table { margin: 10px 0; } .md code { background: var(--fondo); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+.md blockquote { margin: 8px 0; padding: 6px 14px; border-left: 3px solid var(--acento); background: var(--fondo); }
+.md img { max-width: 100%; }
+.archivos a { cursor: pointer; color: var(--acento); }
+.vacio { color: var(--suave); font-style: italic; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--texto); color: var(--panel); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; max-width: 420px; z-index: 9; }
+.toast.ver { opacity: 1; }
+.cmd { font-family: Consolas, monospace; background: var(--fondo); padding: 8px 10px; border-radius: 6px; word-break: break-all; font-size: 13px; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.galeria img { width: 100%; border: 1px solid var(--borde); border-radius: 6px; cursor: zoom-in; background: #fff; }
+</style>
+</head>
+<body>
+<nav id="menu">
+  <h1>🎓 Profesor Inventor <small>Corrector de trabajos</small></h1>
+  <button data-p="inicio">🏠 Inicio</button>
+  <button data-p="corregir">✏️ Corregir</button>
+  <button data-p="proyectos">📁 Proyectos</button>
+  <button data-p="correcciones">📋 Correcciones</button>
+  <button data-p="herramientas">🧰 Herramientas</button>
+  <button data-p="consola">⌨️ Consola</button>
+  <button data-p="trabajos">⏱️ Trabajos <span class="insignia" id="nTrab" hidden></span></button>
+  <div class="pie" id="pie">Conectando…</div>
+</nav>
+<main id="vista"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+const T = '{{TOKEN}}';
+let E = { proyectos: [], trabajos: [] };      // estado que devuelve el servidor
+const seguidos = {};                          // trabajos que se estan mostrando en pantalla
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+async function api(ruta, cuerpo) {
+  const r = await fetch(ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'X-Token': T, 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  let j; try { j = await r.json(); } catch { throw new Error('El servidor no responde. ¿Has cerrado la ventana negra?'); }
+  if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+const urlArchivo = r => '/api/archivo?t=' + T + '&ruta=' + encodeURIComponent(r);
+async function leerTexto(r) { const x = await fetch(urlArchivo(r)); if (!x.ok) throw new Error(await x.text()); return x.text(); }
+function aviso(t) { const e = $('#toast'); e.textContent = t; e.classList.add('ver'); clearTimeout(aviso.t); aviso.t = setTimeout(() => e.classList.remove('ver'), 3500); }
+async function abrir(r) { try { await api('/api/abrir', { ruta: r }); } catch (e) { aviso(e.message); } }
+async function copiar(t) { try { await navigator.clipboard.writeText(t); aviso('Copiado'); } catch { prompt('Copia esto:', t); } }
+async function elegir(tipo, filtro, inicial) {
+  aviso('Se ha abierto una ventana para elegir. Si no la ves, mira la barra de tareas.');
+  try { return (await api('/api/dialogo', { tipo, filtro, inicial })).rutas || []; } catch (e) { aviso(e.message); return []; }
+}
+const F = {
+  inventor: 'Inventor y comprimidos|*.ipt;*.iam;*.zip;*.ipj|Todos|*.*',
+  planos: 'Planos (PDF o imagen)|*.pdf;*.png;*.jpg;*.jpeg|Todos|*.*',
+  pdf: 'PDF|*.pdf', ipt: 'Pieza|*.ipt', iam: 'Ensamblaje|*.iam',
+  rubrica: 'Rúbrica|*.pdf;*.docx;*.doc;*.xlsx;*.txt;*.md;*.png;*.jpg|Todos|*.*', todo: 'Todos|*.*'
+};
+
+/* ---------------- Campos de formulario reutilizables ---------------- */
+// tipo: texto | numero | check | archivo | archivos | carpeta | entrega (archivo o carpeta) | rutas (varios archivos o carpetas) | proyecto
+function campo(c, valor) {
+  const id = 'c' + Math.random().toString(36).slice(2, 8);
+  const ayuda = c.ayuda ? `<small>${c.ayuda}</small>` : '';
+  if (c.tipo === 'check') {
+    const el = h(`<label class="check"><input type="checkbox" id="${id}" ${valor ? 'checked' : ''}><span><b>${esc(c.etiqueta)}</b>${ayuda}</span></label>`);
+    el.leer = () => $('input', el).checked; el.poner = v => $('input', el).checked = !!v; return el;
+  }
+  const el = h(`<label class="campo"><span>${esc(c.etiqueta)}${c.obligatorio ? ' *' : ''}</span><div class="fila"></div>${ayuda}</label>`);
+  const fila = $('.fila', el);
+  if (['archivos', 'rutas'].includes(c.tipo)) {
+    let lista = Array.isArray(valor) ? [...valor] : [];
+    const ul = h('<ul class="lista-rutas"></ul>');
+    const pintar = () => { ul.innerHTML = lista.length ? '' : '<li class="vacio">Nada elegido</li>'; lista.forEach((r, i) => { const li = h(`<li><span>📄 ${esc(r)}</span><button title="Quitar">✕</button></li>`); $('button', li).onclick = e => { e.preventDefault(); lista.splice(i, 1); pintar(); }; ul.append(li); }); };
+    const bA = h('<button class="b">+ Archivos</button>'); bA.onclick = async e => { e.preventDefault(); lista.push(...await elegir('archivos', F[c.filtro] || F.todo)); pintar(); };
+    fila.append(bA);
+    if (c.tipo === 'rutas') { const bC = h('<button class="b">+ Carpeta</button>'); bC.onclick = async e => { e.preventDefault(); lista.push(...await elegir('carpeta')); pintar(); }; fila.append(bC); }
+    const bL = h('<button class="b">Vaciar</button>'); bL.onclick = e => { e.preventDefault(); lista = []; pintar(); }; fila.append(bL);
+    el.insertBefore(ul, fila.nextSibling); pintar();
+    el.leer = () => lista; el.poner = v => { lista = Array.isArray(v) ? [...v] : (v ? [v] : []); pintar(); }; return el;
+  }
+  let inp;
+  if (c.tipo === 'proyecto') {
+    inp = h(`<input type="text" list="dl-proy" placeholder="Nombre del proyecto">`);
+    if (!$('#dl-proy')) document.body.append(h('<datalist id="dl-proy"></datalist>'));
+    $('#dl-proy').innerHTML = E.proyectos.map(p => `<option value="${esc(p.nombre)}">`).join('');
+  } else inp = h(`<input type="${c.tipo === 'numero' ? 'number' : 'text'}" ${c.tipo === 'numero' ? 'step="any"' : ''} placeholder="${esc(c.marca || '')}">`);
+  inp.value = valor ?? '';
+  fila.append(inp);
+  const boton = (txt, fn) => { const b = h(`<button class="b">${txt}</button>`); b.onclick = async e => { e.preventDefault(); const r = await fn(); if (r.length) { inp.value = r[0]; inp.dispatchEvent(new Event('change')); } }; fila.append(b); };
+  if (['archivo', 'entrega'].includes(c.tipo)) boton('📄 Archivo', () => elegir('archivo', F[c.filtro] || F.todo, inp.value));
+  if (['carpeta', 'entrega'].includes(c.tipo)) boton('📁 Carpeta', () => elegir('carpeta', '', inp.value));
+  el.leer = () => c.tipo === 'numero' ? (inp.value === '' ? '' : Number(inp.value)) : inp.value.trim();
+  el.poner = v => { inp.value = v ?? ''; };
+  el.input = inp;
+  return el;
+}
+function formulario(campos, valores = {}) {
+  const caja = document.createElement('div'); const els = {};
+  campos.forEach(c => { els[c.nombre] = campo(c, valores[c.nombre] ?? c.def); caja.append(els[c.nombre]); });
+  caja.leer = () => { const o = {}; for (const c of campos) o[c.nombre] = els[c.nombre].leer(); return o; };
+  caja.faltan = () => campos.filter(c => c.obligatorio && !String(els[c.nombre].leer() || '').trim()).map(c => c.etiqueta);
+  caja.els = els; return caja;
+}
+
+/* ---------------- Trabajos: lanzar y seguir la salida ---------------- */
+async function lanzar(script, args, titulo, destino, alAcabar) {
+  try {
+    const { id } = await api('/api/ejecutar', { script, args, titulo });
+    aviso('En marcha: ' + titulo);
+    seguir(id, titulo, destino, alAcabar); refrescar();
+    seguidos[id].extra = ['out', 'Out', 'Salida', 'Destino'].map(k => args && args[k]).filter(v => typeof v === 'string' && v);  // donde guarda el resultado
+    return id;
+  } catch (e) { aviso('No se ha podido lanzar: ' + e.message); }
+}
+function cajaTrabajo(id, titulo) {
+  const el = h(`<div class="tarjeta" data-trabajo="${id}">
+    <div class="fila" style="justify-content:space-between"><b>${esc(titulo)}</b>
+    <span class="fila"><span class="estado run"><span class="punto"></span>En marcha</span><button class="b peligro">Parar</button><button class="b" title="Ocultar">✕</button></span></div>
+    <pre class="log"></pre><div class="acciones fila" style="margin-top:10px"></div></div>`);
+  const [bParar, bX] = el.querySelectorAll('button');
+  bParar.onclick = async () => { if (!confirm('¿Parar este trabajo? Si Inventor se había abierto, puede quedarse abierto.')) return; await api('/api/parar', { id }); };
+  bX.onclick = () => el.remove();
+  return el;
+}
+function seguir(id, titulo, destino, alAcabar) {
+  const el = cajaTrabajo(id, titulo);
+  if (destino) destino.prepend(el);
+  const s = seguidos[id] = seguidos[id] || { desde: 0, texto: '', cajas: [] , alAcabar: [] };
+  s.cajas.push(el); if (alAcabar) s.alAcabar.push(alAcabar);
+  $('pre', el).textContent = s.texto;
+  if (!s.activo) { s.activo = true; sondear(id); }
+  return el;
+}
+async function sondear(id) {
+  const s = seguidos[id];
+  try {
+    const r = await api(`/api/trabajo?id=${id}&desde=${s.desde}`);
+    if (r.texto) { s.texto += r.texto; s.desde = r.desde; }
+    s.cajas = s.cajas.filter(c => c.isConnected || c === s.cajas[0]);
+    for (const c of s.cajas) {
+      const pre = $('pre', c); const abajo = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+      pre.textContent = s.texto; if (abajo) pre.scrollTop = pre.scrollHeight;
+    }
+    if (r.terminado) {
+      s.activo = false;
+      const ok = r.codigo === 0;
+      for (const c of s.cajas) {
+        $('.estado', c).outerHTML = ok ? '<span class="estado ok"><span class="punto"></span>Terminado</span>' : `<span class="estado mal"><span class="punto"></span>Terminado con error (${r.codigo})</span>`;
+        c.querySelector('button.peligro')?.remove();
+        accionesSalida(s.texto, $('.acciones', c), s.extra);
+      }
+      s.alAcabar.forEach(f => f(s.texto, r.codigo)); s.alAcabar = [];
+      refrescar();
+      return;
+    }
+  } catch (e) { /* el servidor puede estar ocupado con una ventana de elegir archivo */ }
+  setTimeout(() => sondear(id), 800);
+}
+// Busca rutas en la salida (carpetas de resultados, txt, png) y pone botones para abrirlas
+function accionesSalida(texto, caja, extra) {
+  if (!caja || caja.dataset.hecho) return; caja.dataset.hecho = 1;
+  const rutas = new Set(extra || []);
+  for (const l of texto.split(/\r?\n/)) {
+    if (/^(> |PS> )/.test(l)) continue;                       // la linea del comando no cuenta
+    const i = l.search(/[A-Za-z]:\\/); if (i < 0) continue;
+    const r = l.slice(i).split(/ -[A-Za-z]| \| |"|'/)[0].trim().replace(/[.,;:)]+$/, '');
+    if (/\.(txt|md|png|jpg|csv|log|zip)$/i.test(r) || /(correcciones|correccion_inventor|tolva_out|profesor_inventor_app)/i.test(r)) rutas.add(r);
+  }
+  const lista = [...rutas].slice(-6);
+  if (!lista.length) return;
+  caja.append(h('<span class="dato">Abrir:</span>'));
+  for (const r of lista) { const b = h(`<button class="b" title="${esc(r)}">📂 ${esc(r.split('\\').filter(Boolean).pop())}</button>`); b.onclick = () => abrir(r); caja.append(b); }
+}
+
+/* ---------------- Paginas ---------------- */
+const P = {};
+let pagina = '';
+function ir(p) {
+  pagina = p; location.hash = p;
+  document.querySelectorAll('#menu button[data-p]').forEach(b => b.classList.toggle('activo', b.dataset.p === p));
+  const v = $('#vista'); v.innerHTML = ''; window.scrollTo(0, 0); P[p](v);
+}
+
+P.inicio = v => {
+  v.append(h(`<div><h2>Hola 👋</h2><p class="sub">Desde aquí lanzas todos los programas de la skill sin escribir comandos.</p></div>`));
+  if (E.inventor) v.append(h(`<div class="aviso">⚠ <b>Inventor está abierto.</b> Los programas que analizan piezas lo usan por su cuenta: guarda tu trabajo y ciérralo antes de lanzar una corrección.</div>`));
+  const d = h(`<div class="tarjeta"><h3>Dónde se guarda todo</h3><div class="rejilla">
+    <div class="dato">Datos (proyectos y correcciones)<b>${esc(E.datos)}</b></div>
+    <div class="dato">Programas de la skill<b>${esc(E.raiz)}</b></div>
+    <div class="dato">Inventor<b>${E.inventor ? '🟠 Abierto' : '🟢 Cerrado'}</b></div></div>
+    <div class="fila" style="margin-top:14px"><button class="b" id="aDatos">📂 Abrir carpeta de datos</button><button class="b" id="aRaiz">📂 Abrir programas</button></div></div>`);
+  $('#aDatos', d).onclick = () => abrir(E.datos); $('#aRaiz', d).onclick = () => abrir(E.raiz);
+  v.append(d);
+  v.append(h(`<div class="tarjeta"><h3>Cómo se corrige</h3><ol style="margin:0;padding-left:20px">
+    <li><b>Proyectos</b>: la primera vez de cada proyecto, crea el proyecto con la rúbrica, los planos y el modelo de referencia.</li>
+    <li><b>Corregir</b>: elige la entrega del alumno (.zip, carpeta, .ipt o .iam) y el proyecto. El programa abre Inventor y saca los datos de cada pieza.</li>
+    <li>Para la <b>corrección completa con nota</b>, copia el comando que te da la app y pégalo en Claude Code.</li>
+    <li><b>Correcciones</b>: aquí ves todas las correcciones hechas.</li></ol></div>`));
+  const t = h(`<div class="tarjeta"><h3>Proyectos (${E.proyectos.length})</h3><div></div></div>`);
+  $('div', t).append(tablaProyectos());
+  v.append(t);
+};
+
+function tablaProyectos() {
+  if (!E.proyectos.length) return h('<p class="vacio">Todavía no hay proyectos. Créalo en «Proyectos».</p>');
+  const t = h(`<table><thead><tr><th>Proyecto</th><th>Rúbrica</th><th>Planos</th><th>Referencia</th><th>Correcciones</th><th></th></tr></thead><tbody></tbody></table>`);
+  for (const p of E.proyectos) {
+    const tr = h(`<tr><td><b>${esc(p.nombre)}</b>${p.reconoce ? `<br><span class="dato">${esc(p.reconoce)}</span>` : ''}</td><td>${p.rubrica}</td><td>${p.planos.length}</td><td>${p.referencia}</td><td>${p.correcciones}</td><td class="fila"><button class="b">📂</button><button class="b">Corregir</button></td></tr>`);
+    const [bA, bC] = tr.querySelectorAll('button');
+    bA.onclick = () => abrir(p.ruta); bC.onclick = () => { ir('corregir'); setTimeout(() => P.corregir.poner(p.nombre), 0); };
+    $('tbody', t).append(tr);
+  }
+  return t;
+}
+
+/* ----- Corregir ----- */
+P.corregir = v => {
+  v.append(h(`<div><h2>Corregir</h2><p class="sub">Análisis automático de la entrega: abre Inventor sobre una copia, saca medidas, operaciones e iProperties y lo compara con el plano y la referencia. Nunca toca los archivos del alumno.</p></div>`));
+  if (E.inventor) v.append(h(`<div class="aviso">⚠ Inventor está abierto. Guarda y ciérralo antes de corregir.</div>`));
+  const pest = h(`<div class="pestanas"><button class="activo">Un alumno</button><button>Muchos alumnos (una carpeta)</button></div>`);
+  v.append(pest);
+  const zona = document.createElement('div'); v.append(zona);
+  const salida = document.createElement('div'); v.append(salida);
+  const [b1, b2] = pest.querySelectorAll('button');
+  const uno = () => {
+    b1.classList.add('activo'); b2.classList.remove('activo'); zona.innerHTML = '';
+    const f = formulario([
+      { nombre: 'Ruta', etiqueta: 'Entrega del alumno', tipo: 'entrega', filtro: 'inventor', obligatorio: true, ayuda: '.zip, carpeta, pieza .ipt o ensamblaje .iam.' },
+      { nombre: 'Proyecto', etiqueta: 'Proyecto', tipo: 'proyecto', ayuda: 'Al elegir un proyecto ya guardado se rellenan solos los planos y el modelo de referencia.' },
+      { nombre: 'Plano', etiqueta: 'Planos', tipo: 'archivos', filtro: 'planos' },
+      { nombre: 'Referencia', etiqueta: 'Modelo de referencia (opcional)', tipo: 'rutas', filtro: 'inventor', ayuda: 'El modelo bueno: carpeta, .zip o piezas.' },
+      { nombre: 'SinGeometria', etiqueta: 'Rápido: sin comparar la forma 3D', tipo: 'check', ayuda: 'Tarda menos, pero no compara volúmenes pieza a pieza con la referencia.' },
+      { nombre: 'Destino', etiqueta: 'Guardar resultados en (opcional)', tipo: 'carpeta', ayuda: 'Vacío = carpeta de correcciones del proyecto.' }
+    ]);
+    const pr = f.els.Proyecto.input;
+    const rellenar = () => { const p = E.proyectos.find(x => x.nombre.toLowerCase() === pr.value.trim().toLowerCase()); if (!p) return; f.els.Plano.poner(p.planos); f.els.Referencia.poner(p.referencia ? [p.referenciaDir] : []); aviso('Planos y referencia del proyecto rellenados'); };
+    pr.addEventListener('change', rellenar);
+    P.corregir.poner = n => { pr.value = n; rellenar(); };
+    const t = h('<div class="tarjeta"></div>'); t.append(f);
+    const ir2 = h('<div class="fila"><button class="b p">▶ Corregir</button></div>'); t.append(ir2); zona.append(t);
+    $('button', ir2).onclick = () => {
+      const a = f.leer(); const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', '));
+      if (!a.Proyecto) a.Proyecto = 'SIN_PROYECTO';
+      const nombre = a.Ruta.split('\\').filter(Boolean).pop();
+      lanzar('corregir', a, 'Corregir ' + nombre, salida, (txt) => despues(txt, a.Ruta, salida));
+    };
+  };
+  const muchos = () => {
+    b2.classList.add('activo'); b1.classList.remove('activo'); zona.innerHTML = '';
+    const f = formulario(CAMPOS.corregir_carpeta.campos);
+    const t = h('<div class="tarjeta"><div class="aviso">Corrige todas las entregas que haya dentro de la carpeta, una detrás de otra. Con muchos alumnos puede tardar bastante: puedes seguir usando la app mientras tanto.</div></div>'); t.append(f);
+    const ir2 = h('<div class="fila"><button class="b p">▶ Corregir todos</button></div>'); t.append(ir2); zona.append(t);
+    $('button', ir2).onclick = () => { const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', ')); const a = f.leer(); lanzar('corregir_carpeta', a, 'Corregir carpeta ' + a.Carpeta.split('\\').pop(), salida, (txt) => despues(txt, a.Carpeta, salida)); };
+  };
+  b1.onclick = uno; b2.onclick = muchos; uno();
+};
+function despues(texto, entrega, salida) {
+  const m = texto.match(/Copia permanente guardada en: (.+)/);
+  const carpeta = m ? m[1].trim() : '';
+  const cmd = `/profesor-inventor "${entrega}"`;
+  const t = h(`<div class="tarjeta" style="border-color:var(--ok)"><h3>🟢 Análisis automático terminado</h3>
+    <p>Para la <b>corrección completa con nota y explicación</b>, pega este comando en Claude Code. Como ya está analizada, no la vuelve a analizar.</p>
+    <div class="cmd">${esc(cmd)}</div><div class="fila" style="margin-top:10px"><button class="b p">📋 Copiar comando</button>${carpeta ? '<button class="b">📂 Ver resultados</button>' : ''}</div></div>`);
+  const [bc, bv] = t.querySelectorAll('button'); bc.onclick = () => copiar(cmd); if (bv) bv.onclick = () => abrir(carpeta);
+  salida.prepend(t);
+}
+
+/* ----- Proyectos ----- */
+P.proyectos = v => {
+  v.append(h(`<div><h2>Proyectos</h2><p class="sub">Cada proyecto guarda su rúbrica, sus planos y el modelo de referencia. Se crea una vez y sirve para todos los alumnos.</p></div>`));
+  const t = h('<div class="tarjeta"><h3>Proyectos guardados</h3></div>'); t.append(tablaProyectos()); v.append(t);
+  const n = h('<div class="tarjeta"><h3>Crear proyecto o añadirle archivos</h3><p class="dato" style="margin-top:-6px">Si el proyecto ya existe, los archivos que elijas se añaden a los que tiene.</p></div>');
+  const f = formulario(CAMPOS.proyecto.campos); n.append(f);
+  const b = h('<div class="fila"><button class="b p">💾 Guardar proyecto</button><button class="b">Ver lista completa</button></div>'); n.append(b); v.append(n);
+  const salida = document.createElement('div'); v.append(salida);
+  const [bg, bl] = b.querySelectorAll('button');
+  bg.onclick = () => { const a = f.leer(); if (!a.Nombre && !a.Listar) return aviso('Falta: nombre del proyecto'); lanzar('proyecto', a, 'Proyecto ' + (a.Nombre || 'lista'), salida, () => setTimeout(() => pagina === 'proyectos' && ir('proyectos'), 300)); };
+  bl.onclick = () => lanzar('proyecto', { Listar: true }, 'Lista de proyectos', salida);
+};
+
+/* ----- Correcciones ----- */
+P.correcciones = async v => {
+  v.append(h(`<div><h2>Correcciones</h2><p class="sub">Todas las correcciones guardadas. Pulsa una para leerla.</p></div>`));
+  const lista = h('<div class="tarjeta"><p class="vacio">Cargando…</p></div>'); v.append(lista);
+  const ver = document.createElement('div'); v.append(ver);
+  let datos; try { datos = (await api('/api/correcciones')).lista; } catch (e) { lista.innerHTML = `<p>${esc(e.message)}</p>`; return; }
+  if (!datos.length) { lista.innerHTML = '<p class="vacio">Todavía no hay correcciones.</p>'; return; }
+  const filtro = h('<input type="text" placeholder="Buscar por proyecto o alumno…" style="margin-bottom:10px">');
+  const tabla = h('<table><thead><tr><th>Proyecto</th><th>Entrega</th><th>Fecha</th><th>Corrección</th></tr></thead><tbody></tbody></table>');
+  lista.innerHTML = ''; lista.append(filtro, tabla);
+  const pintar = () => {
+    const q = filtro.value.toLowerCase(); const tb = $('tbody', tabla); tb.innerHTML = '';
+    for (const c of datos.filter(c => (c.proyecto + ' ' + c.entrega).toLowerCase().includes(q))) {
+      const tr = h(`<tr class="click"><td>${esc(c.proyecto)}</td><td>${esc(c.entrega)}</td><td>${esc(c.fecha)}</td><td>${c.correccion ? '🟢 Hecha' : '<span class="dato">Solo análisis</span>'}</td></tr>`);
+      tr.onclick = () => verCorreccion(c, ver); tb.append(tr);
+    }
+  };
+  filtro.oninput = pintar; pintar();
+};
+async function verCorreccion(c, ver) {
+  ver.innerHTML = '';
+  const t = h(`<div class="tarjeta"><div class="fila" style="justify-content:space-between"><h3 style="margin:0">${esc(c.proyecto)} · ${esc(c.entrega)}</h3>
+    <span class="fila"><button class="b">📂 Abrir carpeta</button><button class="b">📋 Comando para Claude</button></span></div><div class="archivos" style="margin:12px 0"></div><div class="md"></div></div>`);
+  const [ba, bc] = t.querySelectorAll('button');
+  ba.onclick = () => abrir(c.ruta);
+  bc.onclick = () => copiar(`/profesor-inventor "${c.ruta}"`);
+  ver.append(t); t.scrollIntoView({ behavior: 'smooth' });
+  explorar(c.ruta, $('.archivos', t), $('.md', t), c.correccion ? 'CORRECCION.md' : 'RESUMEN.txt');
+}
+// Navegador sencillo de una carpeta: muestra los archivos y abre el .md / .txt / imagen dentro de la pagina
+async function explorar(ruta, cajaLista, cajaVer, inicial) {
+  let d; try { d = await api('/api/listar?ruta=' + encodeURIComponent(ruta)); } catch (e) { cajaLista.textContent = e.message; return; }
+  cajaLista.innerHTML = '';
+  const fila = h('<div class="fila"></div>');
+  for (const c of d.carpetas) { const a = h(`<button class="b">📁 ${esc(c.nombre)}</button>`); a.onclick = () => explorar(c.ruta, cajaLista, cajaVer); fila.append(a); }
+  for (const f of d.archivos) { const a = h(`<button class="b" title="${f.kb} KB · ${esc(f.fecha)}">${icono(f.nombre)} ${esc(f.nombre)}</button>`); a.onclick = () => verArchivo(f.ruta, cajaVer); fila.append(a); }
+  if (!d.carpetas.length && !d.archivos.length) fila.append(h('<span class="vacio">Carpeta vacía</span>'));
+  cajaLista.append(fila);
+  const ini = d.archivos.find(f => f.nombre.toUpperCase() === (inicial || '').toUpperCase()) || d.archivos.find(f => /\.md$/i.test(f.nombre)) || d.archivos.find(f => /resumen.*\.txt$/i.test(f.nombre));
+  if (ini) verArchivo(ini.ruta, cajaVer); else cajaVer.innerHTML = '';
+}
+const icono = n => /\.md$/i.test(n) ? '📝' : /\.(png|jpe?g|gif)$/i.test(n) ? '🖼️' : /\.txt$/i.test(n) ? '📄' : /\.pdf$/i.test(n) ? '📕' : /\.(ipt|iam)$/i.test(n) ? '🔩' : '📎';
+async function verArchivo(r, caja) {
+  caja.innerHTML = '<p class="vacio">Cargando…</p>';
+  const barra = h(`<div class="fila" style="justify-content:space-between;margin-bottom:8px"><span class="dato">${esc(r)}</span><button class="b">Abrir con su programa</button></div>`);
+  $('button', barra).onclick = () => abrir(r);
+  try {
+    if (/\.(png|jpe?g|gif|svg)$/i.test(r)) { caja.innerHTML = ''; caja.append(barra, h(`<img src="${urlArchivo(r)}" style="max-width:100%;border-radius:6px">`)); return; }
+    if (/\.(ipt|iam|zip|pdf|docx?|xlsx?|ipj|idw|dwg)$/i.test(r)) { caja.innerHTML = ''; caja.append(barra, h('<p class="vacio">Este archivo se abre con su programa.</p>')); return; }
+    const t = await leerTexto(r);
+    caja.innerHTML = ''; caja.append(barra);
+    caja.append(/\.md$/i.test(r) ? h(`<div>${markdown(t)}</div>`) : h(`<pre class="log" style="max-height:600px">${esc(t)}</pre>`));
+  } catch (e) { caja.innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+
+/* Markdown sencillo: titulos, negrita, cursiva, listas, tablas, citas y codigo */
+function markdown(src) {
+  const lin = src.replace(/\r/g, '').split('\n'); let out = ''; let i = 0;
+  const inl = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
+  while (i < lin.length) {
+    const l = lin[i];
+    if (/^```/.test(l)) { let b = ''; i++; while (i < lin.length && !/^```/.test(lin[i])) b += lin[i++] + '\n'; i++; out += `<pre class="log">${esc(b)}</pre>`; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,6})\s+(.*)/))) { out += `<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`; i++; continue; }
+    if (/^\s*\|/.test(l) && i + 1 < lin.length && /^\s*\|?\s*:?-{2,}/.test(lin[i + 1])) {
+      const celdas = s => s.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+      out += '<table><thead><tr>' + celdas(l).map(c => `<th>${inl(c)}</th>`).join('') + '</tr></thead><tbody>'; i += 2;
+      while (i < lin.length && /^\s*\|/.test(lin[i])) out += '<tr>' + celdas(lin[i++]).map(c => `<td>${inl(c)}</td>`).join('') + '</tr>';
+      out += '</tbody></table>'; continue;
+    }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(l)) {
+      const ord = /^\s*\d+\./.test(l); out += ord ? '<ol>' : '<ul>';
+      while (i < lin.length && /^\s*([-*+]|\d+\.)\s+/.test(lin[i])) { const ind = lin[i].match(/^\s*/)[0].length; out += `<li style="margin-left:${ind * 8}px">${inl(lin[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''))}</li>`; i++; }
+      out += ord ? '</ol>' : '</ul>'; continue;
+    }
+    if (/^>\s?/.test(l)) { let b = ''; while (i < lin.length && /^>\s?/.test(lin[i])) b += inl(lin[i++].replace(/^>\s?/, '')) + '<br>'; out += `<blockquote>${b}</blockquote>`; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out += '<hr>'; i++; continue; }
+    if (!l.trim()) { i++; continue; }
+    let p = ''; while (i < lin.length && lin[i].trim() && !/^(#|\s*\||\s*([-*+]|\d+\.)\s|>|```)/.test(lin[i])) p += inl(lin[i++]) + ' ';
+    if (!p) { p = inl(l); i++; }
+    out += `<p>${p}</p>`;
+  }
+  return out;
+}
+
+/* ----- Herramientas: TODOS los programas de la skill ----- */
+const CAMPOS = {
+  corregir: { titulo: 'Corregir una entrega', desc: 'Análisis automático de un alumno (.zip, carpeta, .ipt o .iam).', campos: [
+    { nombre: 'Ruta', etiqueta: 'Entrega', tipo: 'entrega', filtro: 'inventor', obligatorio: true },
+    { nombre: 'Proyecto', etiqueta: 'Proyecto', tipo: 'proyecto', def: '' },
+    { nombre: 'Plano', etiqueta: 'Planos', tipo: 'archivos', filtro: 'planos' },
+    { nombre: 'Referencia', etiqueta: 'Modelo de referencia', tipo: 'rutas', filtro: 'inventor' },
+    { nombre: 'SinGeometria', etiqueta: 'Sin comparar la forma 3D (más rápido)', tipo: 'check' },
+    { nombre: 'Destino', etiqueta: 'Guardar resultados en', tipo: 'carpeta', ayuda: 'Vacío = carpeta de correcciones del proyecto.' }] },
+  corregir_carpeta: { titulo: 'Corregir una carpeta con muchos alumnos', desc: 'Corrige todas las entregas de una carpeta, una detrás de otra.', campos: [
+    { nombre: 'Carpeta', etiqueta: 'Carpeta con las entregas', tipo: 'carpeta', obligatorio: true },
+    { nombre: 'Proyectos', etiqueta: 'Modelo de referencia (opcional)', tipo: 'entrega', filtro: 'inventor', ayuda: 'Carpeta o .zip con el modelo bueno. Vacío = se corrige solo con el plano.' },
+    { nombre: 'PlanoExtra', etiqueta: 'Planos que no estén en la carpeta', tipo: 'archivos', filtro: 'planos' },
+    { nombre: 'SinGeometria', etiqueta: 'Sin comparar la forma 3D (más rápido)', tipo: 'check' },
+    { nombre: 'Salida', etiqueta: 'Carpeta de resultados (opcional)', tipo: 'texto', ayuda: 'Tiene que ser una carpeta NUEVA. Vacío = una carpeta temporal automática.' }] },
+  corregir_ensamblaje: { titulo: 'Revisar un ensamblaje', desc: 'Restricciones, piezas, grados de libertad e interferencias de un .iam.', campos: [
+    { nombre: 'Ensamblaje', etiqueta: 'Ensamblaje (.iam)', tipo: 'archivo', filtro: 'iam', obligatorio: true },
+    { nombre: 'Salida', etiqueta: 'Carpeta de resultados (opcional)', tipo: 'texto', ayuda: 'Tiene que ser una carpeta NUEVA. Vacío = automática.' }] },
+  medir: { titulo: 'Medir piezas (resolver dudas)', desc: 'Mide piezas concretas: caja, volumen, iProperties, agujeros, chaflanes, patrones, roscas e interferencias.', campos: [
+    { nombre: 'Dir', etiqueta: 'Carpeta donde están las piezas', tipo: 'carpeta', obligatorio: true },
+    { nombre: 'Piezas', etiqueta: 'Piezas', tipo: 'texto', marca: 'CB_900_01.00.00.03, CB_900_03.01.00.01', ayuda: 'Nombres separados por comas, con o sin .ipt.' },
+    { nombre: 'Ensamblajes', etiqueta: 'Ensamblajes', tipo: 'texto', marca: 'CB_900_00.00.00.00', ayuda: 'Separados por comas, con o sin .iam.' },
+    { nombre: 'Aristas', etiqueta: 'Incluir las aristas de los redondeos y chaflanes', tipo: 'check' },
+    { nombre: 'Out', etiqueta: 'Guardar el resultado en', tipo: 'texto', obligatorio: true, defF: () => E.temp + '\\medir.txt' }] },
+  estudiar_carpeta: { titulo: 'Estudiar una carpeta', desc: 'Resumen rápido de todas las piezas y ensamblajes de una carpeta.', campos: [
+    { nombre: 'src', etiqueta: 'Carpeta', tipo: 'carpeta', obligatorio: true },
+    { nombre: 'out', etiqueta: 'Guardar el resultado en', tipo: 'texto', defF: () => E.temp + '\\estudio.txt' }] },
+  comparar_geometria: { titulo: 'Comparar la forma de dos piezas', desc: 'Dice si dos piezas son iguales en 3D (volumen de diferencia).', campos: [
+    { nombre: 'a', etiqueta: 'Pieza A (.ipt)', tipo: 'archivo', filtro: 'ipt' },
+    { nombre: 'b', etiqueta: 'Pieza B (.ipt)', tipo: 'archivo', filtro: 'ipt' },
+    { nombre: 'umbralMm3', etiqueta: 'Diferencia que se acepta (mm³)', tipo: 'numero', def: 0.5 },
+    { nombre: 'SinAlinear', etiqueta: 'No intentar alinear las piezas', tipo: 'check' },
+    { nombre: 'out', etiqueta: 'Guardar el resultado en', tipo: 'texto', defF: () => E.temp + '\\comparacion.txt' }] },
+  pdf_a_png: { titulo: 'Pasar un PDF a imagen', desc: 'Convierte una hoja del plano a PNG.', campos: [
+    { nombre: 'pdf', etiqueta: 'PDF', tipo: 'archivo', filtro: 'pdf', obligatorio: true },
+    { nombre: 'out', etiqueta: 'Carpeta de salida', tipo: 'texto', obligatorio: true, defF: () => E.temp + '\\plano_png', ayuda: 'Guarda una imagen por hoja: pag_01.png, pag_02.png…' },
+    { nombre: 'ancho', etiqueta: 'Ancho en píxeles', tipo: 'numero', def: 2400 },
+    { nombre: 'pagina', etiqueta: 'Hoja (0 = todas)', tipo: 'numero', def: 0 }] },
+  recortar_cajetin: { titulo: 'Recortar cajetines', desc: 'Recorta el cajetín de cada hoja (imágenes) para leer nombres y materiales.', campos: [
+    { nombre: 'Dir', etiqueta: 'Carpeta con las hojas en PNG', tipo: 'carpeta', obligatorio: true },
+    { nombre: 'Out', etiqueta: 'Carpeta de salida', tipo: 'texto', obligatorio: true, defF: () => E.temp + '\\cajetines' },
+    { nombre: 'Ancho', etiqueta: 'Ancho del recorte (fracción)', tipo: 'numero', def: 0.38 },
+    { nombre: 'Alto', etiqueta: 'Alto del recorte (fracción)', tipo: 'numero', def: 0.45 },
+    { nombre: 'Girar', etiqueta: 'Girar las hojas', tipo: 'check' },
+    { nombre: 'MaxLado', etiqueta: 'Tamaño máximo (px)', tipo: 'numero', def: 1100 }] },
+  proyecto: { titulo: 'Proyecto', desc: 'Crea un proyecto o le añade archivos.', campos: [
+    { nombre: 'Nombre', etiqueta: 'Nombre del proyecto', tipo: 'proyecto', ayuda: 'Obligatorio, salvo para ver la lista.' },
+    { nombre: 'Rubrica', etiqueta: 'Rúbrica', tipo: 'archivos', filtro: 'rubrica' },
+    { nombre: 'Plano', etiqueta: 'Planos', tipo: 'archivos', filtro: 'planos' },
+    { nombre: 'Referencia', etiqueta: 'Modelo de referencia', tipo: 'rutas', filtro: 'inventor' },
+    { nombre: 'Listar', etiqueta: 'Solo ver la lista de proyectos', tipo: 'check' }] },
+  datos: { titulo: 'Carpeta de datos', desc: 'Dice dónde se guardan los proyectos y las correcciones.', campos: [] },
+  INSTALAR: { titulo: 'Instalar / actualizar la skill', desc: 'Copia la skill y el agente a Claude Code. Úsalo después de actualizar los archivos.', campos: [] }
+};
+P.herramientas = v => {
+  v.append(h(`<div><h2>Herramientas</h2><p class="sub">Todos los programas de la skill. Elige uno, rellena lo que pide y pulsa Ejecutar.</p></div>`));
+  const pest = h('<div class="pestanas"></div>'); v.append(pest);
+  const zona = document.createElement('div'); v.append(zona);
+  const salida = document.createElement('div'); v.append(salida);
+  const mostrar = k => {
+    pest.querySelectorAll('button').forEach(b => b.classList.toggle('activo', b.dataset.k === k));
+    const s = CAMPOS[k]; zona.innerHTML = '';
+    const t = h(`<div class="tarjeta"><h3>${esc(s.titulo)} <span class="dato">· ${k}.ps1</span></h3><p class="dato" style="margin-top:-6px">${esc(s.desc)}</p></div>`);
+    const vals = {}; s.campos.forEach(c => { if (c.defF) vals[c.nombre] = c.defF(); });
+    const f = formulario(s.campos, vals); t.append(f);
+    const b = h('<div class="fila"><button class="b p">▶ Ejecutar</button><button class="b">Copiar como comando</button></div>'); t.append(b); zona.append(t);
+    const [be, bc] = b.querySelectorAll('button');
+    be.onclick = () => { const falt = f.faltan(); if (falt.length) return aviso('Falta: ' + falt.join(', ')); lanzar(k, f.leer(), s.titulo, salida); };
+    bc.onclick = () => copiar(comando(k, f.leer()));
+  };
+  for (const k of Object.keys(CAMPOS)) { const b = h(`<button data-k="${k}">${esc(CAMPOS[k].titulo)}</button>`); b.onclick = () => mostrar(k); pest.append(b); }
+  mostrar('medir');
+};
+function comando(k, a) {
+  const q = s => `'${String(s).replace(/'/g, "''")}'`;
+  const ruta = k === 'INSTALAR' ? `${E.raiz}\\INSTALAR.ps1` : `${E.raiz}\\scripts\\${k}.ps1`;
+  let c = `& ${q(ruta)}`;
+  for (const [n, v] of Object.entries(a)) {
+    if (v === true) c += ` -${n}`;
+    else if (Array.isArray(v)) { if (v.length) c += ` -${n} ` + v.map(q).join(','); }
+    else if (v !== false && v !== '' && v != null) c += ` -${n} ${typeof v === 'number' ? v : q(v)}`;
+  }
+  return c;
+}
+
+/* ----- Consola ----- */
+const hist = JSON.parse(localStorage.getItem('pi_hist') || '[]');
+P.consola = v => {
+  v.append(h(`<div><h2>Consola</h2><p class="sub">Escribe cualquier comando de PowerShell. Se ejecuta en la carpeta de la skill. Cada comando va aparte (las variables no se guardan de uno a otro).</p></div>`));
+  const t = h(`<div class="tarjeta"><div class="fila"><input type="text" placeholder="Ejemplo: Get-ChildItem scripts   ·   & .\\scripts\\datos.ps1" style="font-family:Consolas,monospace"><button class="b p">▶</button></div>
+    <div class="fila" style="margin-top:10px"><span class="dato">Rápidos:</span></div></div>`);
+  const inp = $('input', t); let pos = hist.length;
+  const atajos = { 'Carpeta de datos': '& .\\scripts\\datos.ps1', 'Lista de proyectos': '& .\\scripts\\proyecto.ps1 -Listar', '¿Inventor abierto?': "Get-Process Inventor -ErrorAction SilentlyContinue | Select-Object Id, StartTime, MainWindowTitle", 'Versión de PowerShell': '$PSVersionTable.PSVersion', 'Ayuda de medir.ps1': 'Get-Help .\\scripts\\medir.ps1 -Full | Out-String' };
+  for (const [n, c] of Object.entries(atajos)) { const b = h(`<button class="b">${esc(n)}</button>`); b.onclick = () => { inp.value = c; inp.focus(); }; $('.fila:last-child', t).append(b); }
+  const salida = document.createElement('div');
+  const ejecutar = async () => {
+    const c = inp.value.trim(); if (!c) return;
+    if (hist[hist.length - 1] !== c) { hist.push(c); localStorage.setItem('pi_hist', JSON.stringify(hist.slice(-100))); } pos = hist.length;
+    try { const { id } = await api('/api/consola', { comando: c }); seguir(id, 'PS> ' + c, salida); refrescar(); inp.value = ''; } catch (e) { aviso(e.message); }
+  };
+  $('button.p', t).onclick = ejecutar;
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') ejecutar();
+    else if (e.key === 'ArrowUp' && pos > 0) { inp.value = hist[--pos]; e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { pos = Math.min(hist.length, pos + 1); inp.value = hist[pos] || ''; e.preventDefault(); }
+  };
+  v.append(t, salida); inp.focus();
+};
+
+/* ----- Trabajos ----- */
+P.trabajos = v => {
+  v.append(h(`<div><h2>Trabajos</h2><p class="sub">Todo lo que has lanzado desde que abriste la app. Pulsa uno para ver su salida.</p></div>`));
+  const t = h('<div class="tarjeta"></div>'); v.append(t);
+  const salida = document.createElement('div'); v.append(salida);
+  const tr = E.trabajos.slice().reverse();
+  if (!tr.length) { t.append(h('<p class="vacio">Todavía no has lanzado nada.</p>')); return; }
+  const tabla = h('<table><thead><tr><th>Trabajo</th><th>Empezó</th><th>Estado</th></tr></thead><tbody></tbody></table>');
+  for (const j of tr) {
+    const est = !j.terminado ? '<span class="estado run"><span class="punto"></span>En marcha</span>' : j.codigo === 0 ? '<span class="estado ok"><span class="punto"></span>Terminado</span>' : `<span class="estado mal"><span class="punto"></span>Error (${j.codigo})</span>`;
+    const fila = h(`<tr class="click"><td>${esc(j.titulo)}</td><td>${esc(j.inicio)}</td><td>${est}</td></tr>`);
+    fila.onclick = () => { salida.innerHTML = ''; seguir(j.id, j.titulo, salida); };
+    $('tbody', tabla).append(fila);
+  }
+  t.append(tabla);
+};
+
+/* ---------------- Estado general ---------------- */
+async function refrescar() {
+  try {
+    E = await api('/api/estado');
+    const enMarcha = E.trabajos.filter(j => !j.terminado).length;
+    const n = $('#nTrab'); n.hidden = !enMarcha; n.textContent = enMarcha;
+    $('#pie').innerHTML = `${E.inventor ? '🟠 Inventor abierto' : '🟢 Inventor cerrado'}<br>${E.proyectos.length} proyectos`;
+  } catch (e) { $('#pie').textContent = '🔴 ' + e.message; }
+}
+document.querySelectorAll('#menu button[data-p]').forEach(b => b.onclick = () => ir(b.dataset.p));
+window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (P[p] && p !== pagina) ir(p); });
+(async () => {
+  await refrescar();
+  const p = location.hash.slice(1); ir(P[p] ? p : 'inicio');
+  setInterval(refrescar, 10000);
+})();
+</script>
+</body>
+</html>

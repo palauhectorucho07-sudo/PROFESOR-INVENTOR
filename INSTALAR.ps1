@@ -12,8 +12,17 @@ $enlace = $false; if (Test-Path -LiteralPath $sk) { $enlace = [bool]((Get-Item -
 if ($mismo -or $enlace) { "La skill ya esta en su sitio ($sk)." }
 else {
   if (-not (Test-Path -LiteralPath $sk)) { New-Item -ItemType Directory -Force $sk | Out-Null }
-  Copy-Item -Path (Join-Path $aqui '*') -Destination $sk -Recurse -Force
+  Get-ChildItem -LiteralPath $aqui | Copy-Item -Destination $sk -Recurse -Force
   "Skill copiada en: $sk"
+}
+# Acceso directo en el escritorio para abrir la app
+$bat = Join-Path $sk 'ABRIR APP.bat'
+if (Test-Path -LiteralPath $bat) {
+  $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Profesor Inventor.lnk'
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+  $s.TargetPath = $bat; $s.WorkingDirectory = $sk; $s.WindowStyle = 7; $s.Description = 'Abre la app de Profesor Inventor'
+  $s.Save()
+  "Acceso directo de la app en el escritorio: $lnk"
 }
 Copy-Item -LiteralPath (Join-Path $aqui 'agente\profesor-inventor.md') (Join-Path $ag 'profesor-inventor.md') -Force
 "Agente copiado en: $(Join-Path $ag 'profesor-inventor.md')"
