@@ -43,6 +43,14 @@ Seguridad y trabajos:
 - **Parar** cierra también el Inventor invisible que abrió ese trabajo; el Inventor que tengas abierto tú no se toca.
 - La consola apunta cada comando en `%LOCALAPPDATA%\ProfesorInventor\consola.log`.
 
+## Copia en la nube (opcional, Supabase)
+- `backend/supabase/migrations/`: las tablas. Cada fila solo la ve y la cambia su dueña.
+- `backend/importar.ps1`: sube lo guardado en `Documentos\PROFESOR INVENTOR`. Los alumnos van con un código (A001, A002…). La lista código → nombre se queda solo en el PC, en `alumnos_codigos.csv`.
+  - `-Prueba`: solo cuenta, sin conectarse.
+  - `-CrearCuenta`: la primera vez.
+  - Sin nada: entra e importa. Se puede repetir.
+- `backend/config.json`: dirección del proyecto y clave pública. No pongas nunca aquí la clave `service_role`.
+
 ## Qué hay dentro
 | Carpeta / archivo | Para qué sirve |
 |---|---|

@@ -1,0 +1,5 @@
+{
+  "url": "https://hwiangomjuglmblqvyta.supabase.co",
+  "clave_publica": "sb_publishable_Ie9FH2eHW5ntcWeEfUX7HQ_kdH9j0Kb",
+  "nota": "La clave publica se puede compartir: sin iniciar sesion no da acceso a ningun dato (RLS). Nunca pongas aqui la clave de servicio (service_role)."
+}
