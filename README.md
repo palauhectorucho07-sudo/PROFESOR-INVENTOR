@@ -48,7 +48,13 @@ Seguridad y trabajos:
 - `backend/importar.ps1`: sube lo guardado en `Documentos\PROFESOR INVENTOR`. Los alumnos van con un código (A001, A002…). La lista código → nombre se queda solo en el PC, en `alumnos_codigos.csv`.
   - `-Prueba`: solo cuenta, sin conectarse.
   - `-CrearCuenta`: la primera vez.
-  - Sin nada: entra e importa. Se puede repetir.
+  - Sin nada: entra e importa (si el PC está conectado, usa esa sesión). Se puede repetir.
+- `backend/conectar.ps1`: conecta el PC que tiene Inventor con tu cuenta. Pide correo y contraseña una vez; la contraseña no se guarda, solo la sesión, cifrada para tu usuario de Windows. Con `-Desconectar` se quita.
+- Con el PC conectado y la app abierta:
+  - Coge los trabajos pendientes de la tabla `trabajos`, de uno en uno, y salen en la página Trabajos con ☁.
+  - Sube cómo van. Si se cancelan en la nube, los para.
+  - Al terminar una corrección sube el análisis, tanto si se lanzó desde la nube como desde la app.
+  - Solo se conecta hacia fuera: nadie entra en el PC desde internet.
 - `backend/config.json`: dirección del proyecto y clave pública. No pongas nunca aquí la clave `service_role`.
 
 ## Qué hay dentro
@@ -61,4 +67,5 @@ Seguridad y trabajos:
 | `scripts/` | Programas de PowerShell que abren Inventor y sacan los datos de cada pieza (`corregir.ps1`, `medir.ps1`…) |
 | `plantillas/` | Fichas vacías que se rellenan con cada proyecto nuevo |
 | `app/`, `ABRIR APP.bat` | La app: servidor local en PowerShell (`servidor.ps1`, `ejecutar.ps1`) y la página (`index.html`) |
+| `backend/` | Copia en la nube: tablas, importar y conectar |
 | `INSTALAR.ps1` | Instalador |

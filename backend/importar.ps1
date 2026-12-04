@@ -4,139 +4,27 @@
 # - Antes de subir, se quitan los nombres de alumnos, los autores de las iProperties y la carpeta de usuario de las rutas.
 #   Si aun asi queda un nombre conocido en lo que se va a subir, el script se para sin subir ese trozo.
 # - Se puede repetir: borra en Supabase lo importado de cada proyecto y lo vuelve a subir.
+# - Si este PC esta conectado (backend\conectar.ps1) usa esa sesion; si no, pide correo y contrasena.
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File backend\importar.ps1 -Prueba        solo lee y cuenta; no se conecta a nada
 #   powershell -ExecutionPolicy Bypass -File backend\importar.ps1 -CrearCuenta   crea tu cuenta (la primera vez)
-#   powershell -ExecutionPolicy Bypass -File backend\importar.ps1                entra con tu cuenta e importa
+#   powershell -ExecutionPolicy Bypass -File backend\importar.ps1                importa
 param([switch]$Prueba, [switch]$CrearCuenta, [string]$Correo = '', [string]$Datos = '')
 $ErrorActionPreference = 'Stop'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
-$cfg = [IO.File]::ReadAllText((Join-Path $aqui 'config.json')) | ConvertFrom-Json
-if (-not $Datos) { $Datos = [string](@(& (Join-Path (Split-Path -Parent $aqui) 'scripts\datos.ps1')) | Select-Object -Last 1) }
 $utf8 = New-Object Text.UTF8Encoding $false
-$base = $cfg.url.TrimEnd('/')
-$clave = $cfg.clave_publica
-$jwt = ''
 $cuentas = [ordered]@{}
-
-# ---------------- Utilidades de texto ----------------
-function Leer([string]$f) { if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) } else { '' } }
-function Lineas([string]$t) { , @($t -split "`r?`n") }
-function Huella([string]$s) { $b = [Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes($s.ToLowerInvariant())); -join ($b | ForEach-Object { $_.ToString('x2') }) }
-function Simple([string]$s) {   # minusculas y sin tildes, para reconocer cabeceras
-  $n = $s.ToLowerInvariant().Normalize([Text.NormalizationForm]::FormD)
-  -join ($n.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })
-}
-function Id { [guid]::NewGuid().ToString() }
-function Fecha([string]$s) {
-  if ($s -match '(20\d\d)-(\d\d)-(\d\d)') { return $Matches[0] }
-  if ($s -match '(\d\d)/(\d\d)/(20\d\d)') { return "$($Matches[3])-$($Matches[2])-$($Matches[1])" }
-  return $null
-}
-function FechaCarpeta([string]$n) { if ($n -match '_(20\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)$') { "$($Matches[1])-$($Matches[2])-$($Matches[3])T$($Matches[4]):$($Matches[5]):$($Matches[6])" } else { $null } }
-function Grav([string]$s) { $x = Simple $s; if ($x -match 'grave') { 'grave' } elseif ($x -match 'medi') { 'medio' } elseif ($x -match 'leve') { 'leve' } else { $null } }
-function Num([string]$s) { if ($s -match '-?\d+([.,]\d+)?') { [double]($Matches[0].Replace(',', '.')) } else { $null } }
-function Entero([string]$s) { if ($s -match '\d+') { [int]$Matches[0] } else { 0 } }
-function Vacio([string]$s) { if ($null -eq $s -or $s.Trim() -eq '' -or $s.Trim() -eq '-') { $null } else { $s.Trim() } }
-
-# Tablas Markdown: @{ cab = cabeceras simplificadas; nombres = cabeceras originales; filas = celdas }
-function Celdas([string]$l) {
-  $x = $l.Trim(); if ($x.StartsWith('|')) { $x = $x.Substring(1) }; if ($x.EndsWith('|')) { $x = $x.Substring(0, $x.Length - 1) }
-  , @($x -split '\|' | ForEach-Object { $_.Trim() })
-}
-function Tablas($ls) {
-  $res = @(); $i = 0
-  while ($i -lt $ls.Count - 1) {
-    if ($ls[$i].Trim().StartsWith('|') -and $ls[$i + 1] -match '^\s*\|?\s*:?-{3,}') {
-      $nom = Celdas $ls[$i]; $filas = @(); $j = $i + 2
-      while ($j -lt $ls.Count -and $ls[$j].Trim().StartsWith('|')) { $filas += , (Celdas $ls[$j]); $j++ }
-      $res += , @{ cab = @($nom | ForEach-Object { Simple $_ }); nombres = $nom; filas = $filas }
-      $i = $j
-    } else { $i++ }
-  }
-  , $res
-}
-function Col($t, [string[]]$claves) { for ($k = 0; $k -lt $t.cab.Count; $k++) { foreach ($c in $claves) { if ($t.cab[$k].StartsWith($c)) { return $k } } }; -1 }
-function Celda($fila, [int]$k) { if ($k -ge 0 -and $k -lt $fila.Count) { Vacio $fila[$k] } else { $null } }
-function Buscar($tablas, [string]$clave) { foreach ($t in $tablas) { if ((Col $t @($clave)) -ge 0) { return $t } }; $null }
-# Secciones "## Titulo"
-function Secciones($ls) {
-  $res = @(); $act = $null
-  foreach ($l in $ls) {
-    if ($l -match '^##\s+(.*)$') { $act = @{ titulo = $Matches[1].Trim(); lineas = (New-Object Collections.Generic.List[string]) }; $res += , $act }
-    elseif ($act) { $act.lineas.Add($l) }
-  }
-  , $res
-}
-function Vinetas($ls) { , @($ls | Where-Object { $_ -match '^\s*-\s+' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
-
-# ---------------- Alumnos: codigos y como se ocultan ----------------
-$mapaCsv = Join-Path $Datos 'alumnos_codigos.csv'
-$alumnos = [ordered]@{}
-$mapaCambiado = $false
-if (Test-Path -LiteralPath $mapaCsv) {
-  foreach ($r in (Import-Csv -LiteralPath $mapaCsv -Delimiter ';' -Encoding UTF8)) { $alumnos[$r.nombre] = @{ codigo = $r.codigo; variantes = @($r.variantes -split '\|' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }) } }
-}
-function Variantes([string]$n) {
-  $v = New-Object Collections.Generic.List[string]; $v.Add($n)
-  if ($n -match '^\s*([^,]+),\s*(.+)$') {
-    $ap = $Matches[1].Trim(); $no = $Matches[2].Trim(); $nj = $no -replace '\s', ''; $aj = $ap -replace '\s', ''
-    foreach ($x in "$no $ap", "$ap $no", "$aj`_$nj", "$nj`_$aj", "$aj$nj", "$nj$aj", $nj, $no, $ap) { $v.Add($x) }
-  } else {
-    foreach ($p in ($n -split '\s+')) { $v.Add($p) }
-    $v.Add(($n -replace '\s', ''))
-  }
-  , @($v | Where-Object { $_.Length -ge 4 } | Select-Object -Unique)
-}
-function CodigoDe([string]$n) {
-  $n = $n.Trim(); if (-not $n) { return $null }
-  foreach ($k in @($alumnos.Keys)) { if ($k -ieq $n) { return $alumnos[$k].codigo } }
-  $max = 0; foreach ($a in $alumnos.Values) { $x = Entero $a.codigo; if ($x -gt $max) { $max = $x } }
-  $alumnos[$n] = @{ codigo = ('A{0:D3}' -f ($max + 1)); variantes = (Variantes $n) }
-  $script:mapaCambiado = $true
-  return $alumnos[$n].codigo
-}
-$reemplazos = @()
-function PrepararOcultar {
-  $l = @(); foreach ($a in $alumnos.Values) { foreach ($v in $a.variantes) { $l += , @{ v = $v; codigo = $a.codigo } } }
-  $script:reemplazos = @($l | Sort-Object { $_.v.Length } -Descending | ForEach-Object {
-      @{ re = (New-Object Text.RegularExpressions.Regex ('(?<![\p{L}\p{N}])' + [regex]::Escape($_.v) + '(?![\p{L}\p{N}])'), 'IgnoreCase'); codigo = $_.codigo } })
-}
-function Ocultar([string]$t) {
-  if (-not $t) { return $t }
-  $t = [regex]::Replace($t, '(?i)[A-Z]:\\Users\\[^\\\r\n|]+\\', '<usuario>\')
-  $t = [regex]::Replace($t, '(?im)\b(Author|Designer|Autor|Dise\S{1,3}ador|Last Updated By)(\s*=\s*)[^|\r\n]+', '$1$2<oculto>')
-  foreach ($r in $reemplazos) { $t = $r.re.Replace($t, $r.codigo) }
-  $t
-}
-function Fuga([string]$json) {   # ultima comprobacion antes de subir: ningun nombre conocido ni carpeta de usuario
-  foreach ($r in $reemplazos) { if ($r.re.IsMatch($json)) { return "un nombre del alumno $($r.codigo)" } }
-  if ($json -match '(?i)[A-Z]:\\\\Users\\\\(?!<)') { return 'una ruta con la carpeta de usuario' }
-  $null
-}
+. (Join-Path $aqui 'comun.ps1')
 
 # ---------------- Conexion con Supabase ----------------
 function Entrar {
-  $c = $Correo; if (-not $c) { $c = Read-Host 'Correo de tu cuenta de Supabase' }
-  $s = Read-Host 'Contrasena (no se ve al escribir)' -AsSecureString
-  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
-  try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
-  $ruta = if ($CrearCuenta) { 'signup' } else { 'token?grant_type=password' }
-  try {
-    $r = Invoke-RestMethod "$base/auth/v1/$ruta" -Method Post -Headers @{ apikey = $clave } -ContentType 'application/json' -Body (@{ email = $c; password = $pw } | ConvertTo-Json)
-  } catch { $m = $_.ErrorDetails.Message; if (-not $m) { $m = $_.Exception.Message }; throw "No se ha podido entrar: $m" }
-  finally { $pw = $null }
+  if (-not $CrearCuenta -and -not $Correo -and (LeerSesion)) { [void](TokenNube); Write-Host "Dentro con la sesion de este PC ($((LeerSesion).correo))"; return }
+  $r = PedirContrasena $Correo -Crear:$CrearCuenta
   if (-not $r.access_token) { Write-Host "Cuenta creada. Confirma el correo que te ha llegado y vuelve a lanzar el script sin -CrearCuenta."; exit 0 }
-  $script:jwt = $r.access_token
-  Write-Host "Dentro como $c"
+  $script:tokenFijo = $r.access_token
+  Write-Host "Dentro como $($r.correo)"
 }
-function Api([string]$metodo, [string]$ruta, $cuerpo) {
-  $p = @{ Uri = "$base/rest/v1/$ruta"; Method = $metodo; UseBasicParsing = $true; ContentType = 'application/json; charset=utf-8'
-    Headers = @{ apikey = $clave; Authorization = "Bearer $jwt"; Prefer = 'return=minimal' } }
-  if ($null -ne $cuerpo) { $p.Body = $utf8.GetBytes($cuerpo) }
-  try { $r = Invoke-WebRequest @p } catch { $m = $_.ErrorDetails.Message; if (-not $m) { $m = $_.Exception.Message }; throw "Supabase ($metodo $ruta): $m" }
-  if ($metodo -eq 'GET') { return ($utf8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json) }
-}
+function Api([string]$metodo, [string]$ruta, $cuerpo) { Nube $metodo "rest/v1/$ruta" $cuerpo }
 function Subir([string]$tabla, $filas) {
   $l = @($filas | Where-Object { $_ })
   if (-not $cuentas.Contains($tabla)) { $cuentas[$tabla] = 0 }
@@ -148,6 +36,7 @@ function Subir([string]$tabla, $filas) {
   }
   $cuentas[$tabla] += $l.Count
 }
+function Sumar([string]$tabla, [int]$n) { if (-not $cuentas.Contains($tabla)) { $cuentas[$tabla] = 0 }; $cuentas[$tabla] += $n }
 function Borrar([string]$tabla, [string]$filtro) { if (-not $Prueba) { Api 'DELETE' "$tabla`?$filtro" $null } }
 
 # ================= 1. Leer todos los historiales para conocer a los alumnos =================
@@ -170,11 +59,7 @@ foreach ($pd in $proyectosDir) {
   $historiales[$pd.Name] = $filas
 }
 PrepararOcultar
-if ($mapaCambiado) {
-  $alumnos.GetEnumerator() | ForEach-Object { [pscustomobject]@{ codigo = $_.Value.codigo; nombre = $_.Key; variantes = ($_.Value.variantes -join '|') } } |
-    Export-Csv -LiteralPath $mapaCsv -Delimiter ';' -Encoding UTF8 -NoTypeInformation
-  Write-Host "Lista de codigos de alumnos (solo en este PC): $mapaCsv"
-}
+if ($mapaCambiado) { GuardarAlumnos; Write-Host "Lista de codigos de alumnos (solo en este PC): $mapaCsv" }
 
 if ($Prueba) { Write-Host "MODO PRUEBA: solo se lee y se cuenta; no se conecta a Supabase." } else { Entrar }
 
@@ -329,75 +214,23 @@ foreach ($pd in $proyectosDir) {
     $cod = CodigoDe $h.alumno
     if (-not $codAlumno.ContainsKey($cod)) { $aid = Id; Subir 'alumnos' @(@{ id = $aid; codigo = $cod; grupo_id = $(if ($h.grupo) { $codAlumno["g:$($h.grupo)"] } else { $null }) }); $codAlumno[$cod] = $aid }
   }
-  # Entregas: una por archivo de entrada (el mismo .zip corregido dos veces es la misma entrega)
-  $entregas = @{}
+  # Entregas y analisis: con la funcion subir_analisis de Supabase (la misma que usa la app al terminar una correccion)
+  $entregas = @{}; $analisisDe = @{}
   foreach ($i in $info) {
-    if ($entregas.ContainsKey($i.clave)) { continue }
     $hs = @($info | Where-Object { $_.clave -eq $i.clave -and $_.hist } | ForEach-Object { $_.hist })
-    $alumnoId = $null; if ($hs.Count) { $alumnoId = $codAlumno[(CodigoDe $hs[0].alumno)] }
-    $inv = $null
-    if ($i.resumen -match '-\s*Piezas \.ipt:\s*(\d+)\s*\|\s*planos PDF:\s*(\d+)\s*\|\s*imagenes:\s*(\d+)\s*\|\s*\.idw:\s*(\d+)\s*\|\s*\.iam:\s*(\d+)') {
-      $inv = @{ ipt = [int]$Matches[1]; pdf = [int]$Matches[2]; imagenes = [int]$Matches[3]; idw = [int]$Matches[4]; iam = [int]$Matches[5] }
-    }
-    $entregas[$i.clave] = @{ id = (Id); proyecto_id = $proyId; alumno_id = $alumnoId; origen_hash = $i.clave; nombre_archivo = $(if ($i.entrada) { Ocultar (Split-Path -Leaf $i.entrada) } else { $null })
-      ruta_almacen = $null; sha256 = $null; recibida = $null; inventario = $inv }
-  }
-  Subir 'entregas' @($entregas.Values)
-
-  # Analisis (carpetas con RESUMEN.md): piezas y ensamblajes
-  $analisisDe = @{}
-  foreach ($i in $info) {
-    if (-not $i.resumen) { continue }
-    $ls = Lineas $i.resumen
-    $patrones = @(); $piezasRes = @()
-    foreach ($s in (Secciones $ls)) {
-      if ((Simple $s.titulo) -match '^patrones') { $patrones = @(Vinetas $s.lineas | ForEach-Object { Ocultar $_ }) }
-      if ((Simple $s.titulo) -match '^piezas') {
-        $t = Buscar (Tablas $s.lineas) 'pieza'
-        if ($t) { $piezasRes = @(foreach ($f in $t.filas) { $o2 = [ordered]@{}; for ($k = 0; $k -lt $t.nombres.Count; $k++) { $o2[$t.nombres[$k]] = Ocultar (Celda $f $k) }; $o2 }) }
-      }
-    }
-    $aid = Id; $analisisDe[$i.dir.Name] = $aid
-    Subir 'analisis' @(@{ id = $aid; entrega_id = $entregas[$i.clave].id; trabajo_id = $null; origen_hash = (Huella "$nombre/$($i.dir.Name)"); fecha = $i.fecha
-        con_referencia = (-not ($i.resumen -match 'Modelo de referencia:\s*NO')); version_scripts = $null; patrones = $patrones; piezas_resumen = $piezasRes })
-
-    $filasP = @()
-    foreach ($pf in @(Get-ChildItem -LiteralPath (Join-Path $i.dir.FullName 'por_pieza') -Filter *.md -File -ErrorAction SilentlyContinue)) {
-      $pl = Lineas (Leer $pf.FullName)
-      $cab = @{}
-      $linea = [string](@($pl | Where-Object { $_ -match '^PartNumber=' }) | Select-Object -First 1)
-      foreach ($parte in ($linea -split '\s\|\s')) { if ($parte -match '^([^=]+)=(.*)$') { $cab[$Matches[1].Trim()] = $Matches[2].Trim() } elseif ($parte -match '^Caja\s') { $cab['Caja'] = $parte.Trim() } }
-      $arbol = @(); $avisos = @(); $ip = [ordered]@{}; $geo = $null; $sec = ''
-      foreach ($l in $pl) {
-        if ($l -match '^##\s+(.*)$') { $tit = $Matches[1].Trim(); $sec = Simple $tit; if ($sec -match '^modelo del profesor') { $geo = Ocultar $tit }; continue }
-        if (-not $l.Trim()) { continue }
-        if ($sec -match '^arbol') { $arbol += Ocultar $l.TrimEnd() }
-        elseif ($sec -match '^avisos' -and $l -match '^\s*-\s+(.*)$') { $avisos += Ocultar $Matches[1] }
-        elseif ($sec -match '^iproperties' -and $l -match '^\s*-\s+([^=]+?)\s*=\s*(.*)$') { $ip[$Matches[1]] = Ocultar $Matches[2] }
-        elseif ($sec -match '^modelo del profesor') { $geo += "`n" + (Ocultar $l.Trim()) }
-      }
-      foreach ($k in @($ip.Keys)) { if ($k -match '(?i)^(author|designer|autor|dise\S{1,3}ador|last updated by)$') { $ip[$k] = '<oculto>' } }
-      $nota = $null; if (($pl -join "`n") -match 'NOTA PRELIMINAR AUTOMATICA\s*=\s*([\d.,]+)') { $nota = Num $Matches[1] }
-      $arch = Ocultar (Split-Path -Leaf (([string]$pl[0]) -replace '^#\s*Pieza:\s*', ''))
-      $pp = PiezaDe ([string]$cab['PartNumber'] -replace '_', ' ' -replace '^CB 900', 'CB-900')
-      $filasP += , @{ id = (Id); analisis_id = $aid; pieza_plano_id = $(if ($pp) { $pp.id } else { $null }); archivo = $arch; part_number = (Ocultar $cab['PartNumber']); descripcion = (Ocultar $cab['Description'])
-        material = $cab['Material']; volumen_cm3 = (Num $cab['Volumen cm3']); caja = $cab['Caja']; n_operaciones = @($arbol | Where-Object { $_ -match '^\s*\d+\)' }).Count
-        n_bocetos = @($arbol | Where-Object { $_ -match '^\s*BOCETO\s' }).Count; nota_preliminar = $nota; iprops = $ip; arbol = $arbol; avisos = $avisos; geometria = $geo }
-    }
-    Subir 'analisis_piezas' $filasP
-
-    $filasE = @()
-    foreach ($ed in @(Get-ChildItem -LiteralPath $i.dir.FullName -Directory -Filter 'ensamblaje_*' -ErrorAction SilentlyContinue)) {
-      $txt = Leer (Join-Path $ed.FullName 'informe_ensamblaje.md'); if (-not $txt) { continue }
-      $el = Lineas $txt
-      $arch = $ed.Name; if ($txt -match 'Ensamblaje del alumno:\s*([^\r\n]+?\.iam)') { $arch = Split-Path -Leaf $Matches[1] }
-      $no = $null; $nr = $null; $nu = $null
-      if ($txt -match '##\s*Ensamblaje principal:\s*(\d+)\s*ocurrencias,\s*(\d+)\s*restricciones,\s*(\d+)\s*uniones') { $no = [int]$Matches[1]; $nr = [int]$Matches[2]; $nu = [int]$Matches[3] }
-      $ocu = @(); $t = Buscar (Tablas $el) 'ocurrencia'
-      if ($t) { $ocu = @(foreach ($f in $t.filas) { $o2 = [ordered]@{}; for ($k = 0; $k -lt $t.nombres.Count; $k++) { $o2[$t.nombres[$k]] = Ocultar (Celda $f $k) }; $o2 }) }
-      $filasE += , @{ id = (Id); analisis_id = $aid; archivo = (Ocultar $arch); n_ocurrencias = $no; n_restricciones = $nr; n_uniones = $nu; ocurrencias = $ocu; informe = (Ocultar $txt) }
-    }
-    Subir 'analisis_ensamblajes' $filasE
+    $cod = $null; if ($hs.Count) { $cod = CodigoDe $hs[0].alumno }
+    $a = LeerAnalisis $i.dir.FullName $nombre
+    if ($a) { $p = $a.payload }
+    elseif ($entregas.ContainsKey($i.clave)) { continue }
+    else { $p = [ordered]@{ proyecto = $nombre; entrega = @{ origen_hash = $i.clave; nombre_archivo = $null; inventario = $null } } }
+    $p.alumno = $cod
+    if ($entregas.ContainsKey($i.clave)) { $p.entrega_id = $entregas[$i.clave] }
+    $json = ConvertTo-Json -InputObject @{ p = $p } -Depth 25 -Compress
+    $fg = Fuga $json; if ($fg) { throw "PARADO: en el analisis $($i.dir.Name) iba a subirse $fg. No se ha subido. Anade la variante del nombre en $mapaCsv y repite." }
+    if ($Prueba) { $r = @{ entrega_id = (Id); analisis_id = $(if ($a) { Id } else { $null }) } }
+    else { $r = Nube 'POST' 'rest/v1/rpc/subir_analisis' $json 'return=representation' 180 }
+    if (-not $entregas.ContainsKey($i.clave)) { $entregas[$i.clave] = $r.entrega_id; Sumar 'entregas' 1 }
+    if ($a) { $analisisDe[$i.dir.Name] = $r.analisis_id; Sumar 'analisis' 1; Sumar 'analisis_piezas' @($p.piezas).Count; Sumar 'analisis_ensamblajes' @($p.ensamblajes).Count }
   }
 
   # Correcciones (carpetas con CORRECCION.md); versiones por entrega, de la mas antigua a la mas nueva
@@ -414,7 +247,7 @@ foreach ($pd in $proyectosDir) {
     $notaTxt = $null; if ($h) { $notaTxt = $h.nota } elseif ($doc -match '(?im)NOTA FINAL:?\**\s*([^\r\n]+)') { $notaTxt = $Matches[1] }
     $nota = $null; if ($notaTxt -and $notaTxt -notmatch '(?i)sin nota' -and $notaTxt -match '\d') { $nota = Num $notaTxt; if ($nota -gt 10 -or $nota -lt 0) { $nota = $null } }
     $resu = [string](@($dl | Where-Object { $_ -match '^(Por qu|Resumen en una l)' }) | Select-Object -First 1)
-    $corr += , @{ id = (Id); entrega_id = $entregas[$i.clave].id; analisis_id = $analisisDe[$i.dir.Name]; sustituye_a = $null; origen_hash = (Huella "$nombre/$($i.dir.Name)")
+    $corr += , @{ id = (Id); entrega_id = $entregas[$i.clave]; analisis_id = $analisisDe[$i.dir.Name]; sustituye_a = $null; origen_hash = (Huella "$nombre/$($i.dir.Name)")
       version = 1; estado = 'revisada'; fecha = $fecha; nota = $nota; nota_texto = (Ocultar $notaTxt); graves = $g; medios = $m; leves = $lv; dudas = $du
       resumen = (Ocultar (Vacio $resu)); documento_md = (Ocultar $doc); _clave = $i.clave; _orden = ("$fecha|" + $i.dir.Name) }
   }

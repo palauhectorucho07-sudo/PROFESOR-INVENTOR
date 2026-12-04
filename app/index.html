@@ -193,7 +193,7 @@ function cajaTrabajo(id, titulo) {
 }
 // Etiqueta de color para cada estado del trabajo
 function etiquetaEstado(r) {
-  const e = (cls, txt) => `<span class="estado ${cls}"><span class="punto"></span>${txt}</span>`;
+  const e = (cls, txt) => `<span class="estado ${cls}"><span class="punto"></span>${r.nube ? '☁ ' : ''}${txt}</span>`;
   switch (r.estado) {
     case 'cola': return e('run', r.posicion > 1 ? `En cola (${r.posicion}.º)` : 'En cola: espera a Inventor');
     case 'marcha': return e('run', 'En marcha');
@@ -269,7 +269,8 @@ P.inicio = v => {
   const d = h(`<div class="tarjeta"><h3>Dónde se guarda todo</h3><div class="rejilla">
     <div class="dato">Datos (proyectos y correcciones)<b>${esc(E.datos)}</b></div>
     <div class="dato">Programas de la skill<b>${esc(E.raiz)}</b></div>
-    <div class="dato">Inventor<b>${E.inventor ? '🟠 Abierto' : '🟢 Cerrado'}</b></div></div>
+    <div class="dato">Inventor<b>${E.inventor ? '🟠 Abierto' : '🟢 Cerrado'}</b></div>
+    <div class="dato">Nube (Supabase)<b>${!E.nube || !E.nube.activa ? '⚪ No conectada' : E.nube.error ? '🟠 Conectada, con aviso' : '🟢 Conectada: coge trabajos'}</b>${E.nube && E.nube.activa ? esc(E.nube.correo) + (E.nube.error ? '<br>' + esc(E.nube.error) : '') : 'Para conectarla: backend\\conectar.ps1'}</div></div>
     <div class="fila" style="margin-top:14px"><button class="b" id="aDatos">📂 Abrir carpeta de datos</button><button class="b" id="aRaiz">📂 Abrir programas</button></div></div>`);
   $('#aDatos', d).onclick = () => abrir(E.datos); $('#aRaiz', d).onclick = () => abrir(E.raiz);
   v.append(d);

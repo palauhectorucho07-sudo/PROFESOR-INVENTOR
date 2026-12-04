@@ -239,7 +239,7 @@ function Resumen($j) {
   $pos = 0
   if ($j.estado -eq 'cola' -and $j.inventor) { $pos = 1 + @($jobs.Values | Where-Object { $_.estado -eq 'cola' -and $_.inventor -and [string]$_.creado -lt [string]$j.creado }).Count }
   $ini = $j.inicio; if (-not $ini) { $ini = $j.creado }
-  [ordered]@{ id = $j.id; titulo = $j.titulo; estado = $j.estado; inicio = (Hora $ini); terminado = ($finales -contains $j.estado); codigo = $j.codigo; posicion = $pos; inventor = [bool]$j.inventor }
+  [ordered]@{ id = $j.id; titulo = $j.titulo; estado = $j.estado; inicio = (Hora $ini); terminado = ($finales -contains $j.estado); codigo = $j.codigo; posicion = $pos; inventor = [bool]$j.inventor; nube = [bool]$j.nube }
 }
 
 function Dialogo($d) {
@@ -303,7 +303,7 @@ function Atender($ctx) {
   switch ($ruta) {
     '/api/estado' {
       $inv = [bool](Get-Process Inventor -ErrorAction SilentlyContinue)
-      EnviarJson $ctx ([ordered]@{ datos = $datos; raiz = $raiz; temp = $trabajosDir; inventor = $inv; consola = [bool]$Consola
+      EnviarJson $ctx ([ordered]@{ datos = $datos; raiz = $raiz; temp = $trabajosDir; inventor = $inv; consola = [bool]$Consola; nube = $(if ($hayNube) { NubeResumen } else { $null })
           proyectos = (Proyectos); trabajos = @($jobs.Values | ForEach-Object { Resumen $_ }) })
     }
     '/api/correcciones' { EnviarJson $ctx @{ lista = (Correcciones) } }
@@ -376,10 +376,15 @@ function Atender($ctx) {
   }
 }
 
+# Nube (fase 3): solo si este PC esta conectado con backend\conectar.ps1
+$hayNube = $false
+try { . (Join-Path $app 'nube.ps1'); $hayNube = $true } catch { Write-Host "AVISO: la parte de la nube no se ha podido cargar: $($_.Exception.Message)" }
+
 Cargar
 try { Revisar } catch { Write-Host "AVISO al revisar trabajos: $($_.Exception.Message)" }
 Write-Host ""
 Write-Host "  PROFESOR INVENTOR - app abierta en $url"
+Write-Host "  Nube: $(if ($hayNube -and $nubeEstado.activa) { 'conectada como ' + $nubeEstado.correo + ' (coge trabajos de la nube)' } else { 'no conectada (backend\conectar.ps1)' })"
 Write-Host "  Consola: $(if ($Consola) { 'ACTIVADA (cada comando se apunta en ' + $registroConsola + ')' } else { 'desactivada' })"
 Write-Host "  Deja esta ventana abierta mientras uses la app. Para cerrarla: Ctrl+C o cierra la ventana."
 Write-Host "  Los trabajos en marcha siguen aunque la cierres, y la app los recupera al volver a abrirla."
@@ -389,7 +394,10 @@ if (-not $NoAbrir) { Start-Process $url }
 try {
   while ($listener.IsListening) {
     $tarea = $listener.GetContextAsync()
-    while (-not $tarea.AsyncWaitHandle.WaitOne(500)) { try { Revisar } catch { Write-Host "AVISO al revisar trabajos: $($_.Exception.Message)" } }
+    while (-not $tarea.AsyncWaitHandle.WaitOne(500)) {
+      try { Revisar } catch { Write-Host "AVISO al revisar trabajos: $($_.Exception.Message)" }
+      if ($hayNube) { NubeTick }
+    }
     $ctx = $tarea.GetAwaiter().GetResult()
     try { Revisar } catch { }
     try { Atender $ctx }
