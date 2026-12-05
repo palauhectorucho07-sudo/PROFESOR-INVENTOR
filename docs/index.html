@@ -3,138 +3,368 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Profesor Inventor corrige piezas y ensamblajes de Autodesk Inventor: dice qué está mal, dónde y cómo se arregla, y pone la nota con tu rúbrica.">
+<meta name="theme-color" content="#07070a">
 <title>Profesor Inventor · Corrector de trabajos de Autodesk Inventor</title>
-<meta name="description" content="Corrige trabajos de Autodesk Inventor de tus alumnos: piezas, ensamblajes, medidas e iProperties, con nota y explicación sencilla.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%23ff6a1a'/%3E%3Cpath d='M8 15.5l5 5 9-10' fill='none' stroke='%23140700' stroke-width='3.4'/%3E%3C/svg%3E">
 <style>
-:root { --fondo: #f6f7f9; --panel: #fff; --borde: #e1e4ea; --texto: #1b2130; --suave: #626b7d; --acento: #e8731c; --acento2: #fdf0e5; --ok: #1f9d55; --oscuro: #161a22; }
-@media (prefers-color-scheme: dark) { :root { --fondo: #12151b; --panel: #1c2028; --borde: #2e3442; --texto: #e6e9ef; --suave: #9aa3b5; --acento2: #33261a; } }
+:root { --acento: rgb(255 107 26); --px: 70%; --py: 50%; --fondo: #07070a; --texto: #f4f2f8; --suave: #a9a7b4; --raya: rgba(255,255,255,.12);
+  --letra: "Segoe UI Variable Display", "Inter", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  --rotulo: "Bahnschrift", "Oswald", "Roboto Condensed", var(--letra); color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
-a { color: var(--acento); }
-.ancho { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-header { padding: 72px 0 40px; }
-.marca { font-weight: 700; color: var(--acento); letter-spacing: .04em; font-size: 14px; text-transform: uppercase; }
-h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 10px 0 16px; letter-spacing: -.02em; }
-.lead { font-size: 19px; color: var(--suave); max-width: 680px; margin: 0 0 28px; }
-.botones { display: flex; gap: 12px; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--borde); color: var(--texto); background: var(--panel); }
-.btn.p { background: var(--acento); border-color: var(--acento); color: #fff; }
-.btn:hover { filter: brightness(1.06); }
-section { padding: 44px 0; }
-h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -.01em; }
-.sub { color: var(--suave); margin: 0 0 26px; }
-.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
-.tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 20px; }
-.tarjeta h3 { margin: 6px 0 6px; font-size: 17px; }
-.tarjeta p { margin: 0; color: var(--suave); font-size: 15px; }
-.ico { font-size: 26px; }
-/* Vista previa de la app (datos de ejemplo) */
-.ventana { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.12); }
-.barra { display: flex; gap: 7px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
-.barra i { width: 11px; height: 11px; border-radius: 50%; background: var(--borde); display: inline-block; }
-.barra span { margin-left: 10px; background: var(--fondo); padding: 2px 12px; border-radius: 6px; }
-.app { display: flex; min-height: 380px; font-size: 14px; }
-.menu { width: 190px; border-right: 1px solid var(--borde); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.menu b { padding: 0 8px 10px; font-size: 14px; }
-.menu div { padding: 7px 10px; border-radius: 7px; }
-.menu .on { background: var(--acento2); color: var(--acento); font-weight: 600; }
-.cuerpo { flex: 1; padding: 18px 22px; min-width: 0; }
-.cuerpo h4 { margin: 0 0 2px; font-size: 18px; }
-.cuerpo .d { color: var(--suave); font-size: 13px; margin-bottom: 14px; }
-.campo { margin-bottom: 11px; } .campo b { display: block; font-size: 13px; margin-bottom: 3px; }
-.caja { display: flex; gap: 6px; } .caja div { flex: 1; background: var(--fondo); border: 1px solid var(--borde); border-radius: 7px; padding: 6px 10px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.caja em { font-style: normal; border: 1px solid var(--borde); border-radius: 7px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
-.log { background: var(--oscuro); color: #d7dde8; border-radius: 8px; padding: 10px 12px; font: 12px/1.5 Consolas, monospace; margin-top: 12px; white-space: pre; overflow: hidden; }
-.ok { color: #5fd38d; }
-.mini { display: inline-block; background: var(--acento); color: #fff; padding: 6px 14px; border-radius: 7px; font-weight: 600; font-size: 13px; }
-.pasos { counter-reset: p; display: grid; gap: 14px; }
-.paso { display: flex; gap: 16px; align-items: flex-start; }
-.paso::before { counter-increment: p; content: counter(p); flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700; display: grid; place-items: center; }
-.paso p { margin: 4px 0 0; color: var(--suave); }
-code { background: var(--panel); border: 1px solid var(--borde); padding: 1px 6px; border-radius: 5px; font-size: 14px; }
-.colores { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.colores span { background: var(--panel); border: 1px solid var(--borde); border-radius: 99px; padding: 5px 14px; font-size: 14px; }
-.nota { border-left: 4px solid var(--acento); background: var(--acento2); padding: 14px 18px; border-radius: 8px; }
-footer { padding: 40px 0 60px; color: var(--suave); font-size: 14px; border-top: 1px solid var(--borde); margin-top: 30px; }
-@media (max-width: 720px) { .menu { display: none; } }
+html { scroll-behavior: smooth; background: var(--fondo); }
+body { margin: 0; color: var(--texto); font: 17px/1.55 var(--letra); overflow-x: clip; }
+h1, h2, h3, p { margin: 0; text-wrap: balance; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Fondo fijo: brillo, letras gigantes y pieza 3D */
+.telon, #pieza, #etiquetas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.telon { z-index: -3; background:
+  radial-gradient(26% 9% at var(--px) calc(var(--py) + 33%), color-mix(in srgb, var(--acento) 55%, transparent), transparent 70%),
+  radial-gradient(42% 52% at var(--px) var(--py), color-mix(in srgb, var(--acento) 18%, transparent), transparent 72%),
+  var(--fondo); }
+#palabra { position: fixed; z-index: -2; left: 0; right: 0; top: 40%; transform: translateY(-52%); text-align: center; pointer-events: none; user-select: none;
+  font: 700 min(23.5vw, 440px)/.82 var(--rotulo); font-stretch: condensed; letter-spacing: -.01em; white-space: nowrap;
+  color: transparent; background: linear-gradient(100deg, rgba(255,255,255,.07) 20%, color-mix(in srgb, var(--acento) 85%, transparent) 92%); -webkit-background-clip: text; background-clip: text; }
+#pieza { z-index: -1; display: block; }
+.sin3d #pieza { display: none; }
+#etiquetas { z-index: 1; }
+.etiqueta { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s ease; }
+.etiqueta.ver { opacity: 1; }
+.etiqueta::before { content: ""; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 12px var(--acento); }
+.etiqueta::after { content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 56px; background: linear-gradient(var(--acento), transparent); }
+.etiqueta span { position: absolute; left: -2px; bottom: 56px; white-space: nowrap; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--acento) 60%, transparent); border-radius: 6px; background: rgba(8,8,12,.86); font: 600 14px var(--rotulo); letter-spacing: .02em; }
+.etiqueta.mala span { border-color: #ff5a4d; color: #ffd4d0; }
+
+/* Barra */
+.barra { position: fixed; z-index: 5; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 26px; padding: 16px clamp(18px, 4vw, 56px); background: linear-gradient(rgb(7 7 10 / .97) 52%, transparent); }
+.marca { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.marca i { width: 28px; height: 28px; border-radius: 7px; background: var(--acento); display: grid; place-items: center; }
+.barra .enlace { color: var(--suave); text-decoration: none; font-size: 15px; }
+.barra .enlace:hover { color: var(--texto); }
+#avance { position: fixed; z-index: 6; left: 0; top: 0; height: 2px; width: 100%; background: var(--acento); transform: scaleX(0); transform-origin: 0 50%; }
+#pausa { position: fixed; z-index: 5; right: clamp(12px, 2vw, 24px); bottom: 16px; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--raya); background: rgba(10,10,14,.7); color: var(--suave); font: 500 13px var(--letra); cursor: pointer; }
+.sin3d #pausa { display: none; }
+
+.boton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; border: 1px solid transparent; font: 650 15px var(--letra); text-decoration: none; cursor: pointer; transition: transform .12s ease, filter .15s ease; }
+.boton:hover { filter: brightness(1.12); }
+.boton:active { transform: scale(.97); }
+.lleno { background: var(--acento); color: #0b0709; }
+.hueco { border-color: rgba(255,255,255,.24); background: rgba(10,10,14,.45); }
+.barra .boton { min-height: 38px; padding: 0 18px; font-size: 14px; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+
+/* Escenas */
+#inicio { align-items: flex-end; padding-bottom: 76px; }
+.escena { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 96px clamp(20px, 6vw, 96px) 72px; }
+.escena.larga { min-height: 130vh; }
+.texto { width: min(520px, 44vw); }
+.der .texto { margin-left: auto; }
+h1, h2 { font-weight: 800; letter-spacing: -.038em; line-height: 1; }
+h1 { font-size: clamp(42px, 5.6vw, 88px); }
+h2 { font-size: clamp(36px, 4.6vw, 72px); }
+.texto > p { margin-top: 20px; font-size: clamp(17px, 1.35vw, 20px); color: var(--suave); max-width: 46ch; }
+.cifra { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font: 700 clamp(90px, 13vw, 200px)/.9 var(--rotulo); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
+.cifra small { font: 600 clamp(18px, 2vw, 28px) var(--rotulo); color: var(--acento); letter-spacing: .02em; }
+.lista-corta { list-style: none; margin: 28px 0 0; padding: 0; border-top: 1px solid var(--raya); }
+.lista-corta li { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--raya); font-size: 15px; }
+.lista-corta li span { color: var(--suave); text-align: right; }
+.fichas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 0; list-style: none; }
+.fichas li { min-width: 92px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--raya); background: rgba(255,255,255,.04); font: 700 22px var(--rotulo); }
+.fichas li span { display: block; font: 400 13px var(--letra); color: var(--suave); }
+
+/* aparición del texto */
+.lista .texto > *, .lista .panel { opacity: 0; transform: translateY(34px); filter: blur(12px); transition: opacity .7s ease, transform .9s cubic-bezier(.16,1,.3,1), filter .7s ease; }
+.lista .vista .texto > *, .lista .vista .panel { opacity: 1; transform: none; filter: none; }
+.lista .vista .texto > :nth-child(2) { transition-delay: .07s; }
+.lista .vista .texto > :nth-child(3) { transition-delay: .14s; }
+.lista .vista .texto > :nth-child(n+4) { transition-delay: .21s; }
+.lista .texto:focus-within > *, .lista .panel:focus-within { opacity: 1; transform: none; filter: none; }
+
+/* Despiece: texto arriba para dejar sitio a la pieza abierta */
+#despiece { align-items: flex-start; padding-top: 108px; }
+#despiece .texto { width: min(640px, 60vw); }
+
+/* Fallos */
+.gravedad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 28px; }
+.gravedad button { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 14px; border: 1px solid var(--raya); background: rgba(10,10,14,.55); color: var(--texto); font: 650 15px var(--letra); text-align: left; cursor: pointer; }
+.gravedad button::before { content: ""; height: 54px; border-radius: 8px; background: var(--c); }
+.gravedad button[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 10px 30px -12px var(--c); }
+[data-g="grave"] { --c: #ff4136; } [data-g="medio"] { --c: #ff9418; } [data-g="leve"] { --c: #fad22a; }
+#fallos .texto > .ejemplo-fallo { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border-left: 3px solid var(--c); background: rgba(255,255,255,.05); color: var(--texto); font-size: 16px; }
+.ejemplo-fallo b { display: block; font-size: 13px; color: var(--c); }
+
+/* Paneles de la app */
+.panel { border: 1px solid var(--raya); border-radius: 18px; background: rgba(14,14,20,.86); box-shadow: 0 40px 90px -30px rgba(0,0,0,.8); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--raya); }
+th { color: var(--suave); font-weight: 500; }
+td b { color: var(--acento); }
+.nota-pie { font-size: 13px !important; }
+.apilada { flex-direction: column; align-items: stretch; justify-content: center; gap: 40px; }
+.apilada .texto { width: min(760px, 100%); margin: 0 auto; text-align: center; }
+.apilada .texto > p { margin-inline: auto; }
+.apilada .panel { width: min(960px, 100%); margin: 0 auto; }
+.ventana { display: grid; grid-template-columns: 200px 1fr; min-height: 330px; }
+.ventana nav { padding: 16px 12px; border-right: 1px solid var(--raya); font-size: 14px; color: var(--suave); }
+.ventana nav span { display: block; padding: 8px 12px; border-radius: 8px; }
+.ventana nav span.activo { background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--texto); }
+.ventana > div { padding: 20px 24px; min-width: 0; }
+.ventana h3 { font-size: 18px; margin-bottom: 14px; }
+.campo { margin-bottom: 12px; font-size: 13px; color: var(--suave); }
+.campo i { display: block; margin-top: 4px; padding: 9px 12px; border: 1px solid var(--raya); border-radius: 8px; color: var(--texto); font-style: normal; font-size: 14px; }
+.falso { display: inline-block; padding: 8px 20px; border-radius: 8px; background: var(--acento); color: #0b0709; font-weight: 650; font-size: 14px; }
+.paginas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--raya); border-top: 1px solid var(--raya); }
+.paginas p { padding: 14px 16px; background: #0e0e14; font-size: 13.5px; color: var(--suave); }
+.paginas b { display: block; color: var(--texto); font-size: 14.5px; }
+
+/* Instalar */
+.pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; counter-reset: p; background: none; border: 0; box-shadow: none; }
+.pasos li { counter-increment: p; padding: 24px; border: 1px solid var(--raya); border-radius: 18px; background: rgba(14,14,20,.88); }
+.pasos li::before { content: counter(p); display: block; font: 700 54px/1 var(--rotulo); color: var(--acento); margin-bottom: 14px; }
+.pasos h3 { font-size: 19px; margin-bottom: 8px; }
+.pasos p { font-size: 15px; color: var(--suave); }
+code { font: 13.5px ui-monospace, Consolas, monospace; background: rgba(255,255,255,.09); border-radius: 5px; padding: 1px 6px; overflow-wrap: anywhere; }
+.apilada .botones { justify-content: center; margin-top: 0; }
+
+/* Entrar */
+#entrar .panel { background: #0e0e14; width: min(430px, 100%); margin-left: auto; padding: clamp(24px, 3vw, 38px); overflow: visible; }
+#entrar h2 { font-size: clamp(32px, 3.4vw, 48px); margin-bottom: 10px; }
+#entrar p { color: var(--suave); font-size: 15px; }
+#entrar label { display: block; margin-top: 16px; font-size: 14px; color: var(--suave); }
+#entrar input { width: 100%; margin-top: 6px; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #08080c; color: var(--texto); font: 16px var(--letra); }
+#entrar .boton.lleno { width: 100%; margin-top: 22px; }
+.boton:disabled { opacity: .6; cursor: default; }
+#e-entrar { color: #ff9a92 !important; min-height: 1.5em; margin-top: 10px; }
+#entrar .cuenta { margin-top: 8px; font-size: 13.5px; border-top: 1px solid var(--raya); padding-top: 16px; }
+footer { padding: 20px clamp(20px, 6vw, 96px) 70px; border-top: 1px solid var(--raya); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--suave); background: var(--fondo); }
+footer nav { display: flex; gap: 20px; }
+
+@media (max-width: 860px) {
+  .barra { gap: 14px; }
+  .barra .enlace { display: none; }
+  .escena { align-items: flex-end; padding: 84px 20px 76px; }
+  .escena.larga { min-height: 110vh; }
+  .texto, #despiece .texto { width: 100%; }
+  .escena::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 66%; background: linear-gradient(transparent, rgba(7,7,10,.9) 30%, rgba(7,7,10,.9) 85%, transparent); }
+  #despiece { align-items: flex-end; }
+  #palabra { top: 28%; }
+  .apilada { justify-content: flex-end; }
+  .apilada .texto { text-align: left; }
+  .apilada .texto > p { margin-inline: 0; }
+  .ventana { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .ventana nav { display: none; }
+  .paginas { grid-template-columns: repeat(2, 1fr); }
+  .pasos { grid-template-columns: minmax(0, 1fr); }
+  .apilada .botones { justify-content: flex-start; }
+  #entrar { flex-direction: column; justify-content: flex-end; }
+  #entrar .panel { margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .lista .texto > *, .lista .panel { opacity: 1; transform: none; filter: none; transition: none; }
+}
 </style>
 </head>
 <body>
-<header class="ancho">
-  <div class="marca">🎓 Profesor Inventor</div>
-  <h1>Corrige los trabajos de Inventor de tus alumnos, sin escribir comandos</h1>
-  <p class="lead">Elige la entrega del alumno y el proyecto. La app revisa cada pieza y ensamblaje con el plano: medidas, operaciones, iProperties y piezas que faltan. Después Claude Code pone la nota y explica cada fallo de forma muy sencilla.</p>
-  <div class="botones">
-    <a class="btn p" href="app/">🔑 Ver mis correcciones</a>
-    <a class="btn" href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR/archive/refs/heads/main.zip">⬇ Descargar la app</a>
-    <a class="btn" href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR">Ver en GitHub</a>
-    <a class="btn" href="#instalar">Cómo instalarla</a>
-  </div>
-</header>
+<div class="telon"></div>
+<div id="palabra" aria-hidden="true">INVENTOR</div>
+<canvas id="pieza" aria-hidden="true"></canvas>
+<div id="etiquetas" aria-hidden="true">
+  <div class="etiqueta" data-escena="plano" data-punto="0.74,0,-0.3" data-fijo><span>Ø 148</span></div>
+  <div class="etiqueta" data-escena="plano" data-punto="0,0.97,1.42" data-fijo><span>4 agujeros Ø 14</span></div>
+  <div class="etiqueta" data-escena="plano" data-punto="0,0.22,-1.9" data-fijo><span>Ø 32</span></div>
+  <div class="etiqueta mala" data-escena="despiece" data-punto="0,0.52,2.33" data-fijo><span>Falta un rodamiento</span></div>
+</div>
+<div id="avance"></div>
 
-<section class="ancho">
-  <div class="ventana" aria-label="Vista previa de la app con datos de ejemplo">
-    <div class="barra"><i></i><i></i><i></i><span>localhost:8765</span></div>
-    <div class="app">
-      <div class="menu"><b>🎓 Profesor Inventor</b><div>🏠 Inicio</div><div class="on">✏️ Corregir</div><div>📁 Proyectos</div><div>📋 Correcciones</div><div>🧰 Herramientas</div><div>⌨️ Consola</div><div>⏱️ Trabajos</div></div>
-      <div class="cuerpo">
-        <h4>Corregir</h4>
-        <div class="d">Trabaja sobre una copia: nunca toca los archivos del alumno.</div>
-        <div class="campo"><b>Entrega del alumno</b><div class="caja"><div>Entregas\Alumno 07\SOPORTE.zip</div><em>📄 Archivo</em><em>📁 Carpeta</em></div></div>
-        <div class="campo"><b>Proyecto</b><div class="caja"><div>SOPORTE EJEMPLO</div></div></div>
-        <div class="campo"><b>Planos</b><div class="caja"><div>📄 PLANOS SOPORTE.pdf</div></div></div>
-        <span class="mini">▶ Corregir</span>
-        <div class="log">&gt; corregir.ps1 -Ruta SOPORTE.zip -Proyecto 'SOPORTE EJEMPLO'
-Piezas del alumno: 12 · ensamblajes: 2
-Comparando con el plano y la referencia...
-<span class="ok">Terminado. Para la nota completa, pega en Claude Code:  /profesor-inventor "SOPORTE.zip"</span></div>
+<header class="barra">
+  <a class="marca" href="#inicio"><i><svg width="18" height="18" viewBox="0 0 30 30" fill="none" aria-hidden="true"><path d="M8 15.5l5 5 9-10" stroke="#140700" stroke-width="3.6"/></svg></i>Profesor Inventor</a>
+  <a class="enlace" href="#plano">Qué hace</a>
+  <a class="enlace" href="#app">La app</a>
+  <a class="enlace" href="#instalar">Instalar</a>
+  <a class="boton lleno" href="#entrar" data-sesion>Iniciar sesión</a>
+</header>
+<button type="button" id="pausa" aria-pressed="false">Pausar</button>
+
+<main>
+  <section class="escena" id="inicio" data-pieza="inicio">
+    <div class="texto">
+      <h1>Cada pieza, revisada.</h1>
+      <p>Profesor Inventor corrige las entregas de Autodesk Inventor de tus alumnos: qué está mal, dónde y cómo se arregla.</p>
+      <div class="botones">
+        <a class="boton lleno" href="#entrar" data-sesion>Iniciar sesión</a>
+        <a class="boton hueco" href="#entrega">Ver todo lo que hace</a>
       </div>
     </div>
-  </div>
-  <p class="sub" style="text-align:center;margin-top:12px;font-size:14px">Vista previa con datos de ejemplo.</p>
-</section>
+  </section>
 
-<section class="ancho">
-  <h2>Qué hace</h2>
-  <p class="sub">Todo en una sola ventana del navegador.</p>
-  <div class="rejilla">
-    <div class="tarjeta"><div class="ico">✏️</div><h3>Corregir</h3><p>Un alumno o una carpeta con toda la clase. Acepta .zip, carpetas, piezas .ipt y ensamblajes .iam.</p></div>
-    <div class="tarjeta"><div class="ico">📁</div><h3>Proyectos</h3><p>Guarda una vez la rúbrica, los planos y el modelo bueno. Sirven para todos los alumnos.</p></div>
-    <div class="tarjeta"><div class="ico">📋</div><h3>Correcciones</h3><p>Lee todas las correcciones hechas, con buscador, sus archivos e imágenes.</p></div>
-    <div class="tarjeta"><div class="ico">🧰</div><h3>Herramientas</h3><p>Medir piezas, comparar dos piezas en 3D, revisar un ensamblaje o pasar un plano PDF a imagen.</p></div>
-    <div class="tarjeta"><div class="ico">⌨️</div><h3>Consola</h3><p>Para quien lo necesite: cualquier comando de PowerShell, con historial.</p></div>
-    <div class="tarjeta"><div class="ico">⏱️</div><h3>Trabajos</h3><p>Lo que está en marcha, su progreso en directo y un botón para pararlo.</p></div>
-  </div>
-</section>
+  <section class="escena larga der" id="entrega" data-pieza="entrega">
+    <div class="texto">
+      <h2>Dale la entrega. Entera.</h2>
+      <p>De un alumno o de toda la clase. Si el proyecto ya lo has corregido antes, no te vuelve a pedir nada.</p>
+      <ul class="fichas">
+        <li>.ipt<span>una pieza</span></li>
+        <li>.iam<span>un ensamblaje</span></li>
+        <li>.zip<span>o una carpeta</span></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="ancho">
-  <h2>Así explica los fallos</h2>
-  <p class="sub">Cada fallo lleva un color y una frase sencilla. Los errores que se repiten van primero y las piezas bien, en una sola línea.</p>
-  <div class="colores"><span>🔴 Grave</span><span>🟠 Medio</span><span>🟡 Leve</span><span>🟢 Bien</span><span>⚠ Duda</span></div>
-  <div class="tarjeta" style="margin-top:16px">
-    <p style="color:var(--texto)"><b>🔴 Pieza 03 · El agujero está en otro sitio.</b> El plano lo pide a 40 mm del borde y está a 45 mm.<br>
-    <b>Dónde verlo:</b> Extrusión2 → Boceto2. <b>Cómo arreglarlo:</b> cambia la cota de 45 a 40.</p>
-  </div>
-</section>
+  <section class="escena larga" id="plano" data-pieza="plano">
+    <div class="texto">
+      <h2>La compara con tu plano.</h2>
+      <p>Abre cada pieza con Inventor y la revisa detalle a detalle.</p>
+      <ul class="lista-corta">
+        <li>Medidas<span>contra las cotas del plano</span></li>
+        <li>Bocetos y operaciones<span>cómo está construida</span></li>
+        <li>iProperties<span>material y datos de la pieza</span></li>
+        <li>Modelo de referencia<span>si lo tienes, compara con él</span></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="ancho" id="instalar">
-  <h2>Cómo instalarla</h2>
-  <p class="sub">Necesitas Windows con <b>Autodesk Inventor</b> y <b>Claude Code</b> (la app de escritorio o el terminal).</p>
-  <div class="pasos">
-    <div class="paso"><div><b>Descarga la app</b><p>Pulsa «Descargar la app» y descomprime el .zip donde quieras.</p></div></div>
-    <div class="paso"><div><b>Instálala</b><p>Clic derecho en <code>INSTALAR.ps1</code> → «Ejecutar con PowerShell». Copia la skill a Claude Code y crea el acceso directo <b>Profesor Inventor</b> en el escritorio.</p></div></div>
-    <div class="paso"><div><b>Ábrela</b><p>Doble clic en el acceso directo (o en <code>ABRIR APP.bat</code>). Se abre en el navegador. Deja abierta la ventana negra mientras la uses.</p></div></div>
-    <div class="paso"><div><b>Crea el proyecto y corrige</b><p>La primera vez, en «Proyectos», añade la rúbrica, los planos y el modelo de referencia. Después, en «Corregir», elige la entrega del alumno.</p></div></div>
-  </div>
-</section>
+  <section class="escena larga" id="despiece" data-pieza="despiece">
+    <div class="texto">
+      <h2>Si falta una pieza, lo ve.</h2>
+      <p>Recorre la lista del plano una por una, tornillos y normalizadas incluidos, y revisa los ensamblajes.</p>
+    </div>
+  </section>
 
-<section class="ancho">
-  <div class="nota">
-    <b>¿Por qué hay que descargarla?</b> La app abre Inventor y lee los archivos de tus alumnos, y eso solo se puede hacer en un ordenador con Inventor.<br>
-    <b>Privacidad:</b> las correcciones se guardan en <code>Documentos\PROFESOR INVENTOR</code>. La copia en la nube es opcional: solo se activa si conectas tu cuenta, los alumnos van con un código y cada cuenta ve solo lo suyo.
-  </div>
-</section>
+  <section class="escena larga" id="fallos" data-pieza="fallos" data-g="grave">
+    <div class="texto">
+      <h2>Tres colores. Cero dudas.</h2>
+      <p>Cada fallo, explicado muy sencillo. La gravedad la marca tu rúbrica.</p>
+      <div class="gravedad" role="group" aria-label="Gravedad del fallo">
+        <button type="button" data-g="grave" aria-pressed="true">Grave</button>
+        <button type="button" data-g="medio" aria-pressed="false">Medio</button>
+        <button type="button" data-g="leve" aria-pressed="false">Leve</button>
+      </div>
+      <p class="ejemplo-fallo" aria-live="polite"><b>Ejemplo</b><span id="fallo-texto">Un agujero fuera de sitio: el plano pide 40 mm y está a 45.</span></p>
+      <p>Lo que se repite va al principio. Las piezas que están bien, en una línea.</p>
+    </div>
+  </section>
 
-<footer class="ancho">Profesor Inventor · <a href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR">código en GitHub</a></footer>
+  <section class="escena larga der" id="nota" data-pieza="nota">
+    <div class="texto">
+      <div class="cifra"><span data-cuenta="7.5" data-decimales="1">7,5</span><small>de 10</small></div>
+      <h2>La nota, con tu rúbrica.</h2>
+      <p>El mismo criterio para todos. Con varios alumnos, te hace la tabla de la clase.</p>
+      <table>
+        <caption class="solo-lector">Ejemplo de tabla de la clase</caption>
+        <thead><tr><th>Alumno</th><th>Nota</th><th>Grave</th><th>Medio</th><th>Leve</th></tr></thead>
+        <tbody>
+          <tr><td>A001</td><td><b>7,5</b></td><td>1</td><td>2</td><td>1</td></tr>
+          <tr><td>A002</td><td><b>9,0</b></td><td>0</td><td>1</td><td>2</td></tr>
+          <tr><td>A003</td><td><b>4,5</b></td><td>3</td><td>2</td><td>0</td></tr>
+        </tbody>
+      </table>
+      <p class="nota-pie">Alumnos y notas de ejemplo.</p>
+    </div>
+  </section>
+
+  <section class="escena larga" id="aprende" data-pieza="aprende">
+    <div class="texto">
+      <h2>Aprende de cada corrección.</h2>
+      <p>Guarda lo de cada proyecto para que el siguiente alumno salga más rápido y se corrija igual.</p>
+      <ul class="lista-corta">
+        <li>Rúbrica y planos<span>se piden una sola vez</span></li>
+        <li>Errores vistos<span>cuántas veces se repiten</span></li>
+        <li>Tu criterio<span>si no estás de acuerdo, lo apunta</span></li>
+        <li>Historial<span>una fila por alumno</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="escena larga der" id="copias" data-pieza="copias">
+    <div class="texto">
+      <div class="cifra">0</div>
+      <h2>archivos del alumno tocados.</h2>
+      <p>Trabaja siempre sobre copias. Las entregas no se suben a la nube y los alumnos van con un código: la lista de nombres se queda en tu ordenador.</p>
+      <p class="nota-pie">Para poner la nota, Claude Code envía lo analizado al servicio de Claude.</p>
+    </div>
+  </section>
+
+  <section class="escena apilada" id="app" data-pieza="app">
+    <div class="texto">
+      <h2>Sin escribir comandos.</h2>
+      <p>La app se abre en el navegador de tu ordenador. Eliges la entrega y el proyecto, y ella rellena planos y referencia.</p>
+    </div>
+    <div class="panel">
+      <div class="ventana" aria-label="Vista de ejemplo de la app">
+        <nav><span>Inicio</span><span class="activo">Corregir</span><span>Proyectos</span><span>Correcciones</span><span>Herramientas</span><span>Consola</span><span>Trabajos</span></nav>
+        <div>
+          <h3>Corregir</h3>
+          <p class="campo">Entrega del alumno<i>Entregas\Alumno 07\RODILLO.zip</i></p>
+          <p class="campo">Proyecto<i>RODILLO (ejemplo)</i></p>
+          <p class="campo">Planos<i>PLANOS RODILLO.pdf</i></p>
+          <span class="falso">Corregir</span>
+        </div>
+      </div>
+      <div class="paginas">
+        <p><b>Proyectos</b>Rúbrica, planos y modelo de referencia.</p>
+        <p><b>Correcciones</b>Todo lo corregido, con sus imágenes.</p>
+        <p><b>Herramientas</b>Cada programa con su formulario.</p>
+        <p><b>Trabajos</b>Lo que está en marcha, en directo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="escena larga der" id="nube" data-pieza="nube">
+    <div class="texto">
+      <h2>Y lo ves desde el móvil.</h2>
+      <p>Con la copia en la nube entras con tu cuenta y miras correcciones, análisis, proyectos y planos, aunque tu ordenador esté apagado.</p>
+      <ul class="lista-corta">
+        <li>Consultar<span>desde cualquier móvil u ordenador</span></li>
+        <li>Analizar piezas nuevas<span>necesita el ordenador con Inventor</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="escena apilada" id="instalar" data-pieza="instalar">
+    <div class="texto">
+      <h2>Tres pasos y a corregir.</h2>
+      <p>Necesitas Windows con Autodesk Inventor y Claude Code.</p>
+    </div>
+    <ol class="panel pasos">
+      <li><h3>Descarga</h3><p>Baja el ZIP desde GitHub y descomprímelo.</p></li>
+      <li><h3>Instala</h3><p>Clic derecho en <code>INSTALAR.ps1</code> y «Ejecutar con PowerShell».</p></li>
+      <li><h3>Corrige</h3><p>Abre <code>ABRIR APP.bat</code> o escribe <code>/profesor-inventor</code> en Claude Code.</p></li>
+    </ol>
+    <div class="texto"><div class="botones"><a class="boton hueco" href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR/archive/refs/heads/main.zip">Descargar la app</a></div></div>
+  </section>
+
+  <section class="escena" id="entrar" data-pieza="entrar">
+    <div class="panel">
+      <h2>Inicia sesión.</h2>
+      <p>Entra y pasas directo a tus correcciones.</p>
+      <form id="f-entrar" method="post">
+        <label>Correo<input type="email" name="correo" autocomplete="username" required></label>
+        <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
+        <button class="boton lleno" type="submit" disabled>Entrar</button>
+        <p id="e-entrar" role="alert"></p>
+      </form>
+      <div id="dentro" hidden>
+        <p>Ya has entrado como <b id="quien"></b>.</p>
+        <div class="botones"><a class="boton lleno" href="app/">Abrir la app</a></div>
+      </div>
+      <p class="cuenta">¿Sin cuenta? Se crea desde el ordenador que tiene Inventor, con <code>backend/importar.ps1 -CrearCuenta</code>. <a href="app/">Abrir la app</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Profesor Inventor. Proyecto no afiliado a Autodesk ni a Anthropic.</span>
+  <nav><a href="app/">Mis correcciones</a><a href="https://github.com/palauhectorucho07-sudo/PROFESOR-INVENTOR">GitHub</a></nav>
+</footer>
+
+<noscript><p style="padding:20px">La portada se anima con JavaScript. Puedes entrar en <a href="app/">Mis correcciones</a>.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="escena.js"></script>
+<script src="portada.js"></script>
 </body>
 </html>
