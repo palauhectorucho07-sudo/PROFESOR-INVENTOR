@@ -297,6 +297,12 @@ dialog { width: min(600px, calc(100vw - 24px)); max-height: min(640px, calc(100d
 dialog::backdrop { background: rgb(15 23 42 / .45); }
 dialog.arriba-del-todo { margin-top: 10vh; }
 .dialogo { padding: 18px; }
+.dialogo p + p { margin-top: 8px; }
+.renombrar-fila { margin: 8px 0 0; }
+.renombrar label { display: block; font-weight: 600; font-size: 13px; margin-top: 12px; }
+.renombrar input { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
+.renombrar .error { color: var(--mal-t); font-size: 13px; margin-top: 6px; }
+.renombrar .herramientas { margin-top: 14px; }
 .dialogo-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .resultados { margin-top: 10px; max-height: 380px; overflow: auto; }
 .resultados h4 { font-size: 12px; color: var(--suave); padding: 8px 8px 3px; }

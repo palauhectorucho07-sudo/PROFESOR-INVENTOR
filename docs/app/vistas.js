@@ -182,11 +182,13 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
 
   const estado = !trabajos.length ? '<span class="insig gris">' + ico('reloj') + 'Sin entregas</span>' : cola.length ? '<span class="insig azul">' + ico('reloj') + 'En curso</span>' : '<span class="insig ok">' + ico('check') + 'Al día</span>';
   const todosPdf = h(`<button type="button" class="b p">${ico('descargar', 'p')}PDF de todos los alumnos</button>`);
-  todosPdf.onclick = () => crearInforme({ proyecto: p.nombre }, todosPdf);
+  todosPdf.onclick = () => crearInforme({ proyecto: p.clave || p.nombre }, todosPdf);
+  const renombrar = h('<button type="button" class="b">Cambiar nombre</button>');
+  renombrar.onclick = () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto');
   const out = [
     migas([['Clases', '#clases'], ...(clases.length === 1 ? [[clases[0], '#clases']] : []), [p.nombre, null, 'capas']]),
     cabeceraPagina('cubo', p.nombre, [clases.join(', ') || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
-      estado, hechos.length ? todosPdf : null),
+      estado, renombrar, hechos.length ? todosPdf : null),
     pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['estudiantes', 'Estudiantes', 'usuarios', url('estudiantes')], ['entregas', 'Entregas', 'archivo', url('entregas')], ['correcciones', 'Correcciones', 'ok', url('correcciones')], ['rubrica', 'Rúbrica', 'rejilla', url('rubrica')], ['recursos', 'Recursos', 'capas', url('recursos')]], t)
   ];
 
@@ -307,9 +309,13 @@ VISTAS.clases = async () => {
     const g = B.G.get(c.id);
     const alumnos = B.alumnos.filter(a => (a.grupo_id || 'sin') === c.id);
     const entregas = [...c.proyectos.values()].flatMap(p => p.trabajos);
-    rejilla.append(h(`<section class="panel"><div class="panel-cab"><h2>${ico('birrete', 'g')}${esc(c.nombre)}</h2><span class="suave">${esc(g?.curso || '')}</span></div>
+    const seccion = h(`<section class="panel"><div class="panel-cab"><h2>${ico('birrete', 'g')}${esc(c.nombre)}</h2><span class="suave">${esc(g?.curso || '')}</span></div>
       <p class="suave">${plural(alumnos.length, 'alumno', 'alumnos')} · ${plural(entregas.filter(e => e.corr).length, 'trabajo corregido', 'trabajos corregidos')}</p>
-      ${[...c.proyectos.values()].map(p => `<h3 style="margin:12px 0 6px"><a href="#proyectos/${esc(p.id)}">${esc(p.nombre)}</a></h3><div class="etiquetas">${p.trabajos.map(t => `<a href="#alumno/${esc(t.id)}/piezas">${esc(t.codigo)}</a>`).join('')}</div>`).join('') || '<p class="vacio">Sin entregas todavía.</p>'}</section>`));
+      ${g ? '<p class="renombrar-fila"><button type="button" class="b chico" data-renombrar>Cambiar nombre</button></p>' : ''}
+      ${[...c.proyectos.values()].map(p => `<h3 style="margin:12px 0 6px"><a href="#proyectos/${esc(p.id)}">${esc(p.nombre)}</a></h3><div class="etiquetas">${p.trabajos.map(t => `<a href="#alumno/${esc(t.id)}/piezas">${esc(t.codigo)}</a>`).join('')}</div>`).join('') || '<p class="vacio">Sin entregas todavía.</p>'}</section>`);
+    const renombrar = $('[data-renombrar]', seccion);
+    if (renombrar) renombrar.onclick = () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase');
+    rejilla.append(seccion);
   }
   if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases.'));
   return [cabeceraPagina('birrete', 'Clases', 'Tus grupos, sus proyectos y los alumnos identificados por código.'), rejilla];

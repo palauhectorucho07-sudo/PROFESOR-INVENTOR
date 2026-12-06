@@ -110,7 +110,7 @@ async function base(forzar) {
   const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
     pedir(db.from('grupos').select('id, nombre, curso').order('nombre')),
     pedir(db.from('alumnos').select('id, codigo, grupo_id').order('codigo')),
-    pedir(db.from('proyectos').select('id, nombre, se_reconoce_por, creado, piezas_plano(count)').order('nombre')),
+    pedir(db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, piezas_plano(count)').order('nombre')),
     pedir(db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, recibida, creado').order('creado', { ascending: false })),
     pedir(db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }))
   ]);
@@ -132,6 +132,35 @@ async function base(forzar) {
   _base = { grupos, alumnos, proyectos, entregas, correcciones, trabajos, G, A, P, E };
   _leido = Date.now();
   return _base;
+}
+
+// Cambia el nombre que se ve en la web de una clase ('grupos') o de un proyecto ('proyectos'). En el ordenador no cambia nada:
+// la importación recuerda este nombre y sigue encontrando el proyecto por su clave (el nombre de la carpeta).
+function cambiarNombre(tabla, id, actual, que) {
+  const f = h(`<form class="renombrar"><p class="suave">Solo cambia cómo se llama aquí, en la web. En tu ordenador sigue igual.</p>
+    <label>Nombre<input type="text" name="nombre" maxlength="80" required autocomplete="off" spellcheck="false"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [guardar, cancelar] = $$('button', f);
+  f.nombre.value = actual;
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const nuevo = f.nombre.value.trim().replace(/\s+/g, ' ');
+    const decir = t => { error.textContent = t; error.hidden = false; };
+    if (!nuevo) return decir('Escribe un nombre.');
+    if (nuevo === actual) return $('#d-aviso').close();
+    guardar.disabled = true;
+    const { error: e } = await db.from(tabla).update({ nombre: nuevo }).eq('id', id);
+    guardar.disabled = false;
+    if (e) return decir(e.code === '23505' ? 'Ya hay uno con ese nombre.' : 'No se ha podido guardar. Inténtalo otra vez.');
+    $('#d-aviso').close();
+    await base(true);
+    await pintar(true);
+    avisar(`Ahora se llama «${nuevo}».`);
+  };
+  dialogo(que, f);
+  f.nombre.focus(); f.nombre.select();
 }
 
 // El PC está encendido (con la app abierta) si ha dado señales hace menos de 90 segundos

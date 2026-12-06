@@ -110,11 +110,14 @@ Subir 'criterios' @(foreach ($l in (Lineas (Leer (Join-Path $Datos 'criterios_pr
 foreach ($pd in $proyectosDir) {
   $nombre = $pd.Name
   Write-Host "Proyecto: $nombre"
-  Borrar 'proyectos' ('nombre=eq.' + [uri]::EscapeDataString($nombre))     # se borra con todo lo que cuelga de el
+  # El nombre que se ve en la web se puede cambiar: se recuerda y se vuelve a poner. "clave" es el nombre de la carpeta del PC.
+  $nombreWeb = $nombre
+  if (-not $Prueba) { $ya = @(Api 'GET' ('proyectos?select=nombre&clave=eq.' + [uri]::EscapeDataString($nombre)) $null); if ($ya.Count -and $ya[0].nombre) { $nombreWeb = [string]$ya[0].nombre } }
+  Borrar 'proyectos' ('clave=eq.' + [uri]::EscapeDataString($nombre))     # se borra con todo lo que cuelga de el
   $proyId = Id
   $ficha = Lineas (Leer (Join-Path $pd.FullName 'ficha.md'))
   $rec = [string](@($ficha | Where-Object { $_ -match '^Se reconoce por:' }) | Select-Object -First 1) -replace '^Se reconoce por:\s*', ''
-  Subir 'proyectos' @(@{ id = $proyId; nombre = $nombre; se_reconoce_por = (Ocultar (Vacio $rec)) })
+  Subir 'proyectos' @(@{ id = $proyId; nombre = $nombreWeb; clave = $nombre; se_reconoce_por = (Ocultar (Vacio $rec)) })
   SubirArchivos $pd.FullName $proyId $nombre
 
   # --- Piezas del plano (ficha) + medidas ---
@@ -235,11 +238,11 @@ foreach ($pd in $proyectosDir) {
   # Alumnos y grupos que hacen falta (se crean si no estan; nunca se borran)
   $codAlumno = @{}
   if (-not $Prueba) {
-    foreach ($g in @(Api 'GET' 'grupos?select=id,nombre' $null)) { $codAlumno["g:$($g.nombre)"] = $g.id }
+    foreach ($g in @(Api 'GET' 'grupos?select=id,clave' $null)) { $codAlumno["g:$($g.clave)"] = $g.id }
     foreach ($a in @(Api 'GET' 'alumnos?select=id,codigo' $null)) { $codAlumno[$a.codigo] = $a.id }
   }
   foreach ($h in $hist) {
-    if ($h.grupo -and -not $codAlumno.ContainsKey("g:$($h.grupo)")) { $gid = Id; Subir 'grupos' @(@{ id = $gid; nombre = (Ocultar $h.grupo); curso = $null }); $codAlumno["g:$($h.grupo)"] = $gid }
+    if ($h.grupo -and -not $codAlumno.ContainsKey("g:$($h.grupo)")) { $gid = Id; Subir 'grupos' @(@{ id = $gid; nombre = (Ocultar $h.grupo); clave = (Ocultar $h.grupo); curso = $null }); $codAlumno["g:$($h.grupo)"] = $gid }
     $cod = CodigoDe $h.alumno
     if (-not $codAlumno.ContainsKey($cod)) { $aid = Id; Subir 'alumnos' @(@{ id = $aid; codigo = $cod; grupo_id = $(if ($h.grupo) { $codAlumno["g:$($h.grupo)"] } else { $null }) }); $codAlumno[$cod] = $aid }
   }
