@@ -3,38 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFFFFF">
 <title>Profesor Inventor · Mis correcciones</title>
-<link rel="stylesheet" href="estilo.css">
+<script src="tema.js"></script>
+<link rel="preload" href="InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="web.css">
+<link rel="stylesheet" href="cx.css">
 </head>
 <body>
-<div id="entrar" class="entrar" hidden>
-  <form class="tarjeta" id="f-entrar">
-    <h1>🎓 Profesor Inventor</h1>
-    <p class="sub">Entra para ver tus correcciones.</p>
-    <label class="campo"><span>Correo</span><input type="email" name="correo" autocomplete="username" required></label>
-    <label class="campo"><span>Contraseña</span><input type="password" name="clave" autocomplete="current-password" required></label>
-    <button class="b p" type="submit">Entrar</button>
-    <p class="error" id="e-entrar"></p>
+<main id="entrar" class="entrar" hidden>
+  <form id="f-entrar">
+    <div class="marca" translate="no"><i data-ico="cubo"></i><span>Profesor Inventor</span></div>
+    <p>Entra para ver tus correcciones.</p>
+    <label>Correo<input type="email" name="correo" autocomplete="username" spellcheck="false" required></label>
+    <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
+    <button class="b p ancho grande" type="submit">Entrar</button>
+    <p class="error" id="e-entrar" role="alert"></p>
   </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <header class="barra">
+    <button type="button" class="b saltar" id="b-saltar">Saltar al contenido</button>
+    <button type="button" class="b solo plano b-menu" id="b-menu" aria-label="Abrir el menú"><i data-ico="menu"></i></button>
+    <a class="marca" href="#inicio" translate="no" aria-label="Profesor Inventor, ir al inicio"><i data-ico="cubo"></i><span>Profesor Inventor</span></a>
+    <nav class="arriba" id="arriba" aria-label="Secciones" hidden></nav>
+    <button type="button" class="buscador-global" id="b-buscar" aria-label="Buscar en Profesor Inventor"><i data-ico="buscar"></i><span>Buscar en Profesor Inventor…</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="tema" id="b-tema" role="switch" aria-checked="false" aria-label="Modo oscuro"><i data-ico="sol"></i><span class="pista"></span></button>
+    <button type="button" class="b solo plano b-avisos" id="b-avisos" aria-label="Actividad reciente" aria-haspopup="menu"><i data-ico="campana"></i><span class="punto" id="punto" hidden></span></button>
+    <button type="button" class="cuenta" id="b-cuenta" aria-haspopup="menu" aria-label="Tu cuenta"><span class="avatar" id="iniciales"></span><span class="nombre corta" id="quien"></span><i data-ico="abajo"></i></button>
+  </header>
+  <div class="zona">
+    <nav class="lateral" id="lateral" aria-label="Menú principal"></nav>
+    <aside class="explorador" id="explorador" aria-label="Explorador de carpetas" hidden></aside>
+    <main id="vista" tabindex="-1"></main>
+  </div>
 </div>
 
-<div id="app" hidden>
-  <nav>
-    <h1>🎓 Profesor Inventor<small id="quien"></small></h1>
-    <a href="#inicio" data-p="inicio">🏠 <span>Inicio</span></a>
-    <a href="#correcciones" data-p="correcciones">📋 <span>Correcciones</span></a>
-    <a href="#analisis" data-p="analisis">🔍 <span>Análisis</span></a>
-    <a href="#proyectos" data-p="proyectos">📁 <span>Proyectos</span></a>
-    <a href="#trabajos" data-p="trabajos">⏱️ <span>Trabajos</span></a>
-    <button id="salir" class="b">Salir</button>
-  </nav>
-  <main id="vista"></main>
-</div>
-
+<dialog id="d-buscar" class="arriba-del-todo" aria-label="Buscar en Profesor Inventor"></dialog>
+<dialog id="d-aviso"></dialog>
 <noscript><p>Esta página necesita JavaScript.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="correccion.js"></script>
+<script src="nucleo.js"></script>
+<script src="pc.js"></script>
+<script src="piezas.js"></script>
+<script src="alumno.js"></script>
+<script src="vistas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

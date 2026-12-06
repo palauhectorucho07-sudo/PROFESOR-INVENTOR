@@ -1,4 +1,4 @@
-# Servidor local de la app PROFESOR INVENTOR: sirve la pagina (index.html) y ejecuta los scripts de la skill.
+﻿# Servidor local de la app PROFESOR INVENTOR: sirve la pagina (index.html) y ejecuta los scripts de la skill.
 # Solo escucha en localhost y cada peticion lleva un codigo secreto que cambia cada vez que se arranca.
 # Uso: doble clic en "ABRIR APP.bat" (o: powershell -ExecutionPolicy Bypass -File app\servidor.ps1 [-Puerto 8765] [-NoAbrir] [-Consola])
 #   -Consola: activa la pagina Consola (ejecuta cualquier comando de PowerShell). Desactivada si no se pide.
@@ -15,6 +15,8 @@ foreach ($d in $trabajosDir, $logsDir) { New-Item -ItemType Directory -Force $d 
 $estadoArchivo = Join-Path $estadoDir 'trabajos.json'
 $registroConsola = Join-Path $estadoDir 'consola.log'
 $token = [guid]::NewGuid().ToString('N')
+$tokenWeb = [guid]::NewGuid().ToString('N')      # el de la web servida desde aqui: solo sirve para abrir piezas y crear informes
+$paraWeb = '/api/abrir-pieza', '/api/informe'
 $utf8 = New-Object Text.UTF8Encoding $false
 $jobs = [ordered]@{}     # id -> trabajo (se guarda en trabajos.json)
 $procs = @{}             # id -> proceso, solo los lanzados en esta sesion
@@ -294,10 +296,28 @@ function Atender($ctx) {
     $html = [IO.File]::ReadAllText((Join-Path $app 'index.html'), [Text.Encoding]::UTF8).Replace('{{TOKEN}}', $token)
     Enviar $ctx 200 ($utf8.GetBytes($html)) 'text/html; charset=utf-8'; return
   }
+  # Aspecto compartido con la web: son archivos fijos, sin datos ni codigo de acceso
+  if ($ruta -eq '/ui.css' -or $ruta -eq '/cx.css' -or $ruta -eq '/correccion.js') {
+    $tipo = if ($ruta.EndsWith('.css')) { 'text/css; charset=utf-8' } else { 'application/javascript; charset=utf-8' }
+    Enviar $ctx 200 ([IO.File]::ReadAllBytes((Join-Path $raiz ('docs\app\' + $ruta.Substring(1))))) $tipo; return
+  }
+  # La web «Mis correcciones» servida desde este PC: asi puede abrir las piezas en Inventor
+  if ($ruta -eq '/web') { $ctx.Response.Redirect('/web/'); $ctx.Response.Close(); return }
+  if ($ruta.StartsWith('/web/')) {
+    $hoja = $ruta.Substring(5); if (-not $hoja) { $hoja = 'index.html' }
+    $f = Join-Path $raiz ('docs\app\' + $hoja)
+    if ($hoja -notmatch '^[A-Za-z0-9_-]+\.(html|js|css|woff2)$' -or -not (Test-Path -LiteralPath $f -PathType Leaf)) { Enviar $ctx 404 ($utf8.GetBytes('No existe')) 'text/plain'; return }
+    if ($hoja -eq 'index.html') {
+      $html = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8).Replace('<meta charset="utf-8">', '<meta charset="utf-8">' + "<meta name=`"pi-pc`" content=`"$tokenWeb`">").Replace('connect-src ', "connect-src 'self' ")
+      Enviar $ctx 200 ($utf8.GetBytes($html)) 'text/html; charset=utf-8'; return
+    }
+    $tipo = switch ([IO.Path]::GetExtension($f)) { '.css' { 'text/css; charset=utf-8' } '.js' { 'application/javascript; charset=utf-8' } '.woff2' { 'font/woff2' } default { 'text/html; charset=utf-8' } }
+    Enviar $ctx 200 ([IO.File]::ReadAllBytes($f)) $tipo; return
+  }
   if (-not $ruta.StartsWith('/api/')) { Enviar $ctx 404 ($utf8.GetBytes('No existe')) 'text/plain'; return }
 
   $t = $req.Headers['X-Token']; if (-not $t) { $t = $req.QueryString['t'] }
-  if ($t -ne $token) { EnviarJson $ctx @{ error = 'Codigo de acceso incorrecto. Recarga la pagina.' } 403; return }
+  if ($t -ne $token -and -not ($t -eq $tokenWeb -and $paraWeb -contains $ruta)) { EnviarJson $ctx @{ error = 'Codigo de acceso incorrecto. Recarga la pagina.' } 403; return }
   $q = $req.QueryString
 
   switch ($ruta) {
@@ -372,6 +392,36 @@ function Atender($ctx) {
       if ($extensionesAbrir -notcontains [IO.Path]::GetExtension($f).ToLower()) { EnviarJson $ctx @{ error = "Por seguridad, la app no abre archivos $([IO.Path]::GetExtension($f)). Abre su carpeta." } 403; return }
       Invoke-Item -LiteralPath $f; EnviarJson $ctx @{ ok = $true }
     }
+    { $_ -in '/api/abrir-pieza', '/api/informe' } {
+      $b = LeerCuerpo $ctx
+      $a = @{}
+      if ($b.hash) { $a.Hash = [string]$b.hash }
+      elseif ($b.proyecto) {
+        $p = [string]$b.proyecto
+        if ($p -match '[\\/:]|\.\.' -or $ruta -ne '/api/informe') { EnviarJson $ctx @{ error = 'Proyecto no valido' } 400; return }
+        $a.Proyecto = $p; $a.Todas = $true
+      } else {
+        $c = [string]$b.correccion
+        if (-not (Permitida $c)) { NoPermitida $ctx $c; return }
+        $a.Correccion = $c
+      }
+      if ($ruta -eq '/api/abrir-pieza') {
+        $a.Pieza = [string]$b.pieza
+        # si la entrega se ha movido, la persona la busca una vez (la ruta la elige ella en la ventana, nunca la pagina)
+        if ($b.elegir) {
+          $e = Dialogo ([pscustomobject]@{ tipo = $(if ($b.elegir -eq 'carpeta') { 'carpeta' } else { 'archivo' }); filtro = 'Entrega del alumno (.zip, .iam, .ipt)|*.zip;*.iam;*.ipt' })
+          if (-not @($e).Count) { EnviarJson $ctx @{ ok = $false; mensaje = 'No has elegido nada.' }; return }
+          $a.Entrega = [string]@($e)[0]
+        }
+        EnviarJson $ctx (& (Join-Path $scripts 'abrir_pieza.ps1') @a)
+      } else {
+        $l = @(& (Join-Path $scripts 'informe_alumno.ps1') @a)
+        $carpeta = Split-Path -Parent $l[0].pdf
+        Autorizar $carpeta
+        if ($l.Count -eq 1) { Start-Process explorer.exe -ArgumentList ('/select,"' + $l[0].pdf + '"') } else { Start-Process explorer.exe -ArgumentList ('"' + $carpeta + '"') }
+        EnviarJson $ctx @{ ok = $true; carpeta = $carpeta; informes = $l }
+      }
+    }
     default { EnviarJson $ctx @{ error = "No existe: $ruta" } 404 }
   }
 }
@@ -389,7 +439,8 @@ Write-Host "  Consola: $(if ($Consola) { 'ACTIVADA (cada comando se apunta en ' 
 Write-Host "  Deja esta ventana abierta mientras uses la app. Para cerrarla: Ctrl+C o cierra la ventana."
 Write-Host "  Los trabajos en marcha siguen aunque la cierres, y la app los recupera al volver a abrirla."
 Write-Host ""
-if (-not $NoAbrir) { Start-Process $url }
+# Con el PC conectado a la nube se abre la web de correcciones (con "Abrir en Inventor"); sin conectar, las herramientas del PC
+if (-not $NoAbrir) { Start-Process $(if ($hayNube -and $nubeEstado.activa) { $url + 'web/' } else { $url }) }
 
 try {
   while ($listener.IsListening) {

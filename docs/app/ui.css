@@ -1,0 +1,91 @@
+/* Aspecto de la app del PC (app/index.html). La web usa web.css. Se carga después de sus estilos. */
+:root {
+  --fondo: #f6f7f9; --panel: #ffffff; --panel2: #f1f3f6; --borde: #dde1e7; --texto: #111827; --suave: #5b6575;
+  --acento: #0066e8; --acento2: #e8f1ff; --sobre-acento: #ffffff; --ok: #17804a; --mal: #cf3438; --aviso: #b7791f;
+  --radio: 6px; --salida: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #0d1118; --panel: #141a24; --panel2: #1c2431; --borde: #29313f; --texto: #e6eaf0; --suave: #98a2b3;
+    --acento: #3b8cff; --acento2: #14284a; --sobre-acento: #06142b; --ok: #4cc98a; --mal: #ff7377; --aviso: #e6b04a; }
+}
+body { background: var(--fondo); color: var(--texto); font-family: "Segoe UI Variable Text", "Inter", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--acento) 35%, transparent); }
+
+/* Menú lateral */
+nav { background: var(--panel); gap: 2px; }
+nav h1 { font-size: 15px; display: flex; flex-direction: column; letter-spacing: -.01em; }
+nav a, nav > button[data-p] { display: flex; align-items: center; gap: 11px; padding: 8px 11px; border-radius: 5px; color: var(--suave); font-weight: 500; font-size: 14px; transition: background-color .12s ease, color .12s ease, transform .1s var(--salida); }
+nav a svg, nav > button svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+nav a:active, nav > button[data-p]:active { transform: scale(.98); }
+nav a.activo, nav > button.activo { background: var(--acento2); color: var(--acento); font-weight: 600; }
+
+h2 { font-size: 22px; letter-spacing: -.015em; line-height: 1.25; }
+.sub { margin-bottom: 22px; }
+.tarjeta { border-radius: var(--radio);  }
+button.b, a.b { border-radius: 5px; transition: border-color .12s ease, background-color .12s ease, transform .1s var(--salida); }
+button.b:active:not(:disabled), a.b:active { transform: scale(.97); }
+button.p { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
+input, select, textarea { border-radius: 5px; }
+.insignia { color: var(--sobre-acento); }
+.pestanas button.activo { color: var(--sobre-acento); }
+th { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.vacio { font-style: normal; }
+@media (hover: hover) and (pointer: fine) {
+  nav a:hover:not(.activo), nav > button[data-p]:hover:not(.activo) { background: var(--panel2); color: var(--texto); }
+}
+
+/* Cifras que se pueden pulsar */
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cifra { display: block; text-align: left; font: inherit; color: var(--suave); background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; text-decoration: none; font-size: 13.5px; cursor: pointer; transition: border-color .15s ease, transform .15s var(--salida); }
+.cifra b { display: block; color: var(--texto); font-size: 30px; line-height: 1.15; letter-spacing: -.03em; margin-top: 6px; }
+.cifra small { display: block; font-size: 12.5px; margin-top: 2px; }
+div.cifra { cursor: default; }
+.cifra:active:not(div) { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) { a.cifra:hover, button.cifra:hover { border-color: var(--acento); } }
+.luz { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--suave); }
+.luz.si { background: var(--ok); } .luz.ojo { background: var(--aviso); }
+
+/* Fichas de listas (correcciones, proyectos) */
+.fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ficha { display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; text-decoration: none; cursor: pointer; min-width: 0; transition: border-color .15s ease, transform .15s var(--salida); }
+.ficha b { font-size: 15px; overflow-wrap: anywhere; }
+.ficha small { color: var(--suave); font-size: 12.5px; overflow-wrap: anywhere; }
+.ficha .linea { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.ficha .grande { font-size: 24px; font-weight: 700; color: var(--acento); white-space: nowrap; }
+.ficha.vieja { opacity: .65; }
+.ficha:active { transform: scale(.985); }
+@media (hover: hover) and (pointer: fine) { .ficha:hover { border-color: var(--acento); } }
+.reparto { display: flex; gap: 2px; height: 6px; border-radius: 5px; overflow: hidden; background: var(--panel2); }
+.reparto i { display: block; min-width: 6px; }
+.cuentas { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--suave); }
+.cuentas span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+.buscador { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+.buscador input[type=search], .buscador input[type=text] { flex: 1; min-width: 220px; width: auto; margin: 0; }
+.buscador button { font: inherit; font-size: 13.5px; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 5px; padding: 6px 14px; cursor: pointer; }
+.buscador button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
+
+/* Barras de los errores que más se repiten */
+.ranking { list-style: none; margin: 0; padding: 0; }
+.ranking li { padding: 9px 0; border-bottom: 1px solid var(--borde); }
+.ranking li:last-child { border: 0; }
+.ranking .linea { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ranking .linea span:last-child { color: var(--suave); white-space: nowrap; }
+.ranking .reparto { margin-top: 6px; }
+
+/* Trabajo en marcha */
+.progreso-vivo { height: 6px; border-radius: 5px; background: var(--panel2); overflow: hidden; margin: 12px 0 8px; }
+.progreso-vivo i { display: block; height: 100%; width: 35%; border-radius: 5px; background: var(--acento); animation: corre 1.4s linear infinite; }
+@keyframes corre { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.salida-tecnica summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 4px 0; }
+
+nav h1 small { font-weight: 400; letter-spacing: 0; }
+@media (max-width: 760px) {
+  nav h1 { display: none; }
+  nav a, nav > button[data-p] { padding: 6px 9px; gap: 6px; font-size: 13px; }
+  h2 { font-size: 22px; }
+  .fichas { grid-template-columns: 1fr; }
+}
+
+[hidden] { display: none !important; }
+td.fila { display: table-cell; white-space: nowrap; }

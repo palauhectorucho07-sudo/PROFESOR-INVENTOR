@@ -58,6 +58,10 @@ Exigente, justo y **con el mismo criterio para todos los alumnos**. Español sen
 
 ## 3. Entrega
 - Escribe `CORRECCION.md` con el **formato de `criterios.md`** en la carpeta de la corrección (última línea del RESUMEN) y envíalo con `SendUserFile`.
+- **Archivo para el alumno** (siempre, uno por alumno): `powershell -ExecutionPolicy Bypass -File <P>\scripts\informe_alumno.ps1 -Correccion "<carpeta de la corrección>"`.
+  - Crea un PDF en `<D>\para_alumnos\<PROYECTO>\<Alumno>.pdf`, sin las dudas ni la tabla de la clase. Envíalo con `SendUserFile` y di que es el que se sube al alumno.
+  - Si devuelve un «aviso», díselo a la profesora.
+  - Si ella cambia algo de la corrección, vuelve a lanzarlo.
 - En el chat, sigue el mismo orden pero más corto:
   1. la nota;
   2. los errores que se repiten;
