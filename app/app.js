@@ -155,10 +155,24 @@ function dialogo(nombre, ...cuerpo) {
   $('.dialogo', d).append(...cuerpo);
   d.showModal();
 }
-// Corregir se hace en el ordenador con Inventor: desde allí se pasa a las herramientas del PC
-function corregirEntrega() {
-  if (PC) location.href = '/#corregir';
-  else soloEnPC('Corregir una entrega');
+// El botón de Inicio: se elige el proyecto y se sube la entrega (la analiza el PC con Inventor).
+// En la web que abre el propio PC también se puede elegir una carpeta de ese ordenador, sin subirla.
+async function corregirEntrega() {
+  let B;
+  try { B = await base(); } catch (e) { return fallo('Corregir una entrega', e); }
+  const f = h(`<form class="renombrar">
+    ${B.proyectos.length
+      ? `<label>Proyecto<select name="proyecto">${B.proyectos.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label>`
+      : '<p>Primero crea un proyecto y sube su modelo de referencia.</p>'}
+    <div class="herramientas"><button type="submit" class="b p">${B.proyectos.length ? 'Seguir' : 'Crear proyecto'}</button>
+    ${PC ? '<a class="b" href="/#corregir">Elegir una carpeta de este ordenador</a>' : ''}</div></form>`);
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const p = B.P.get(f.elements.proyecto?.value);
+    $('#d-aviso').close();
+    if (p) subirEntrega(p); else nuevoProyecto();
+  };
+  dialogo('Corregir una entrega', f);
 }
 
 async function verAvisos(boton) {

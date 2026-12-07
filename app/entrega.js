@@ -9,15 +9,65 @@ async function huellaDe(archivo) {
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+// Los alumnos creados en la web son W001, W002… Los del PC son A001…: así nunca coinciden.
+const siguienteCodigoWeb = alumnos => 'W' + String(Math.max(0, ...alumnos.map(a => Number(/^W(\d+)$/.exec(a.codigo)?.[1] || 0))) + 1).padStart(3, '0');
+
+// Deja el trabajo en la cola del PC con Inventor
+async function pedirCorreccion(entregaId, proyecto, ruta, codigo) {
+  const { error } = await db.from('trabajos').insert({
+    script: 'corregir', entrega_id: entregaId,
+    titulo: `Corregir ${codigo || 'entrega'} · ${proyecto.nombre}`,
+    parametros: { Proyecto: proyecto.clave || proyecto.nombre, entrega_almacen: ruta, ...(codigo ? { alumno_codigo: codigo } : {}) }
+  });
+  if (error) throw new Error(textoError(error, 'No se ha podido pedir el análisis.'));
+}
+
+async function trasPedir(texto) {
+  await base(true);
+  await pintar(true);
+  refrescarActividad().catch(() => {});   // el panel de progreso aparece ya, sin esperar al aviso en directo
+  const vivo = (await estadoPC().catch(() => ({}))).vivo;
+  avisar(`${texto} ${vivo ? 'El PC con Inventor la está cogiendo.' : 'El PC con Inventor está apagado: se analizará cuando se encienda.'}`);
+}
+
+// Otra corrección de una entrega ya subida (por ejemplo, después de cambiar los puntos de la rúbrica).
+// e = la entrega, con su proyecto y su alumno. La corrección anterior queda en el Historial.
+function volverACorregir(e) {
+  const f = h(`<form class="renombrar">
+    <p>Se hará una corrección nueva de <b>${esc(e.codigo)}</b> con los puntos y los archivos que tiene ahora el proyecto. La anterior queda en el Historial.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Volver a corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    error.hidden = true;
+    enviar.disabled = true;
+    try {
+      const enCola = await pedir(db.from('trabajos').select('id').eq('entrega_id', e.id).in('estado', ['pendiente', 'en_curso']));
+      if (enCola.length) throw new Error('Esta entrega ya se está corrigiendo.');
+      await pedirCorreccion(e.id, e.proyecto, e.ruta_almacen, e.alumno?.codigo);
+    } catch (err) {
+      enviar.disabled = false;
+      error.textContent = err.message; error.hidden = false;
+      return;
+    }
+    $('#d-aviso').close();
+    await trasPedir('Pedida.');
+  };
+  dialogo('Volver a corregir', f);
+}
+
 // proyecto = { id, nombre, clave }
 async function subirEntrega(proyecto) {
   const B = await base();
   const alumnos = [...B.alumnos].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+  const nuevoCodigo = siguienteCodigoWeb(alumnos);
   const f = h(`<form class="renombrar">
     <p class="suave">El archivo se guarda en tu espacio privado. El PC con Inventor lo analiza y aquí aparece el resultado. El nombre del archivo no se sube: aquí solo se ve el código del alumno.</p>
     <label>Entrega del alumno (.zip, hasta 50 MB)<input type="file" name="archivo" accept=".zip,application/zip" required></label>
-    <label>Estudiante<select name="alumno"><option value="">Sin asignar</option>${alumnos.map(a => `<option value="${esc(a.id)}">${esc(a.codigo)}${B.G.get(a.grupo_id) ? ' · ' + esc(B.G.get(a.grupo_id).nombre) : ''}</option>`).join('')}</select></label>
-    <p class="suave">Solo salen los alumnos que ya tienen código. Uno nuevo se añade desde el PC (los nombres reales no viven en internet).</p>
+    <label>Estudiante<select name="alumno"><option value="">Sin asignar</option><option value="nuevo">Alumno nuevo: ${nuevoCodigo}</option>${alumnos.map(a => `<option value="${esc(a.id)}">${esc(a.codigo)}${B.G.get(a.grupo_id) ? ' · ' + esc(B.G.get(a.grupo_id).nombre) : ''}</option>`).join('')}</select></label>
+    <p class="suave">En internet no se guardan nombres, solo códigos. Si creas uno nuevo, apunta en tu lista qué alumno es.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('subir', 'p')}Subir y corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [enviar, cancelar] = $$('button', f);
@@ -31,35 +81,42 @@ async function subirEntrega(proyecto) {
     if (!archivo) return decir('Elige el archivo .zip.');
     if (!/\.zip$/i.test(archivo.name)) return decir('Tiene que ser un .zip. Si es una sola pieza, mételo en un .zip.');
     if (archivo.size > MAX_ENTREGA) return decir('Pesa más de 50 MB y no cabe. Quita lo que no haga falta (OldVersions, copias…) y vuelve a comprimirlo.');
-    const alumno = alumnos.find(a => a.id === f.alumno.value) || null;
-    const nombre = (alumno ? alumno.codigo : 'Entrega') + '.zip';
+    let alumno = alumnos.find(a => a.id === f.alumno.value) || null;
+    const crear = f.alumno.value === 'nuevo';
     enviar.disabled = true; cancelar.disabled = true;
     enviar.textContent = 'Subiendo…';
-    let entregaId = null, ruta = null;
+    let entregaId = null, ruta = null, alumnoCreado = null, repetida = null;
     const deshacer = async () => {
       if (ruta) await db.storage.from('entregas').remove([ruta]).catch(() => {});
       if (entregaId) await db.from('entregas').delete().eq('id', entregaId).then(() => {}, () => {});
+      if (alumnoCreado) await db.from('alumnos').delete().eq('id', alumnoCreado).then(() => {}, () => {});
     };
     try {
       const { data: { session } } = await db.auth.getSession();
       if (!session) throw new Error('Se ha cerrado tu sesión. Entra otra vez.');
       const sha = await huellaDe(archivo);
-      const { data: e, error: e1 } = await db.from('entregas')
-        .insert({ proyecto_id: proyecto.id, alumno_id: alumno?.id ?? null, origen_hash: 'web:' + sha, nombre_archivo: nombre, sha256: sha, recibida: new Date().toISOString() })
-        .select('id').single();
-      if (e1) throw new Error(e1.code === '23505' ? 'Esta misma entrega ya está subida.' : textoError(e1, 'No se ha podido registrar la entrega.'));
-      entregaId = e.id;
-      ruta = `${session.user.id}/${entregaId}/${nombre}`;
-      const { error: e2 } = await db.storage.from('entregas').upload(ruta, archivo, { contentType: 'application/zip', upsert: false });
-      if (e2) { ruta = null; throw new Error(textoError(e2, 'No se ha podido subir el archivo. Revisa la conexión e inténtalo otra vez.')); }
-      const { error: e3 } = await db.from('entregas').update({ ruta_almacen: ruta }).eq('id', entregaId);
-      if (e3) throw new Error('No se ha podido guardar la entrega.');
-      const { error: e4 } = await db.from('trabajos').insert({
-        script: 'corregir', entrega_id: entregaId,
-        titulo: `Corregir ${alumno ? alumno.codigo : 'entrega'} · ${proyecto.nombre}`,
-        parametros: { Proyecto: proyecto.clave || proyecto.nombre, entrega_almacen: ruta, ...(alumno ? { alumno_codigo: alumno.codigo } : {}) }
-      });
-      if (e4) throw new Error(textoError(e4, 'Se ha subido, pero no se ha podido pedir el análisis.'));
+      // La misma entrega no se sube dos veces: se ofrece volver a corregir la que ya está
+      const ya = (await pedir(db.from('entregas').select('id').eq('origen_hash', 'web:' + sha).limit(1)))[0];
+      if (ya) repetida = (await base(true)).E.get(ya.id);
+      if (!ya) {
+        if (crear) {
+          const { data: a, error: e0 } = await db.from('alumnos').insert({ codigo: nuevoCodigo }).select('id, codigo').single();
+          if (e0) throw new Error(e0.code === '23505' ? `El código ${nuevoCodigo} ya existe. Cierra y vuelve a abrir esta ventana.` : textoError(e0, 'No se ha podido crear el alumno.'));
+          alumno = a; alumnoCreado = a.id;
+        }
+        const nombre = (alumno ? alumno.codigo : 'Entrega') + '.zip';
+        const { data: e, error: e1 } = await db.from('entregas')
+          .insert({ proyecto_id: proyecto.id, alumno_id: alumno?.id ?? null, origen_hash: 'web:' + sha, nombre_archivo: nombre, sha256: sha, recibida: new Date().toISOString() })
+          .select('id').single();
+        if (e1) throw new Error(e1.code === '23505' ? 'Esta misma entrega ya está subida.' : textoError(e1, 'No se ha podido registrar la entrega.'));
+        entregaId = e.id;
+        ruta = `${session.user.id}/${entregaId}/${nombre}`;
+        const { error: e2 } = await db.storage.from('entregas').upload(ruta, archivo, { contentType: 'application/zip', upsert: false });
+        if (e2) { ruta = null; throw new Error(textoError(e2, 'No se ha podido subir el archivo. Revisa la conexión e inténtalo otra vez.')); }
+        const { error: e3 } = await db.from('entregas').update({ ruta_almacen: ruta }).eq('id', entregaId);
+        if (e3) throw new Error('No se ha podido guardar la entrega.');
+        await pedirCorreccion(entregaId, proyecto, ruta, alumno?.codigo);
+      }
     } catch (err) {
       await deshacer();
       enviar.disabled = false; cancelar.disabled = false;
@@ -67,11 +124,9 @@ async function subirEntrega(proyecto) {
       return decir(err.message);
     }
     $('#d-aviso').close();
-    await base(true);
-    await pintar(true);
-    refrescarActividad().catch(() => {});   // el panel de progreso aparece ya, sin esperar al aviso en directo
-    const vivo = (await estadoPC().catch(() => ({}))).vivo;
-    avisar(vivo ? 'Entrega subida. El PC con Inventor la está cogiendo.' : 'Entrega subida. El PC con Inventor está apagado: se analizará cuando se encienda.');
+    if (repetida?.ruta_almacen) return volverACorregir(repetida);
+    if (repetida) return dialogo('Subir entrega', h('<p>Esta misma entrega ya está subida.</p>'));
+    await trasPedir(alumnoCreado ? `Entrega subida como ${alumno.codigo}.` : 'Entrega subida.');
   };
   dialogo('Subir entrega', f);
 }

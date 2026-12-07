@@ -138,7 +138,7 @@ VISTAS.explorador = async () => {
 };
 
 /* ---------------- Proyectos ---------------- */
-const estadoProyecto = t => !t.corr ? 'entregado' : (t.corr.estado === 'borrador' || t.corr.dudas > 0) ? 'revisar' : 'corregido';
+const estadoProyecto = t => !t.corr ? 'entregado' : t.corr.estado === 'borrador' ? 'revisar' : 'corregido';
 const ESTADO_ALUMNO = { corregido: ['Corregido', 'ok', 'check', 0], revisar: ['Revisar', 'aviso', 'aviso', 1], entregado: ['Entregado', 'azul', 'subir', 2], sin: ['Pendiente', 'gris', 'reloj', 3] };
 const insigniaDe = (mapa, k) => { const [n, c, i] = mapa[k] || [k, 'gris', 'info']; return `<span class="insig ${c}">${ico(i)}${esc(n)}</span>`; };
 
@@ -307,7 +307,7 @@ async function recursosProyecto(p) {
       quitar.onclick = () => quitarArchivoProyecto(a, quitar);
       $('ul', lista).append(li);
     }
-    if (!deTipo.length) $('ul', lista).append(h(`<li class="vacio">${tipo === 'rubrica' ? 'Sin rúbrica.' : tipo === 'plano' ? 'Sin planos: el PC no puede corregir sin plano ni modelo de referencia.' : 'Sin modelo de referencia (se corrige solo con el plano).'}</li>`));
+    if (!deTipo.length) $('ul', lista).append(h(`<li class="vacio">${tipo === 'rubrica' ? 'Sin rúbrica.' : tipo === 'plano' ? 'Sin planos: el PC no puede corregir sin plano ni modelo de referencia.' : 'Sin modelo de referencia: se revisan los fallos, pero no sale nota.'}</li>`));
     ficheros.append(lista);
   }
   const subirArch = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir archivos</button>`);
@@ -448,7 +448,7 @@ VISTAS.ajustes = async () => {
   return [cabeceraPagina('ajustes', 'Ajustes', 'Tu cuenta y la aplicación.'), cuenta, apariencia,
     panel('PC con Inventor', 'ajustes', `<p>${pc.vivo ? `<span class="insig ok">${ico('check')}Encendido</span> ${esc(pc.nombre)} está cogiendo trabajos.` : `<span class="insig gris">${ico('reloj')}Apagado</span> ${pc.ultimo ? 'Visto por última vez: ' + esc(hora(pc.ultimo)) : 'Todavía no se ha conectado ninguno.'}`}</p>
       <p class="suave">Consultar las correcciones no necesita el PC. Analizar una entrega nueva sí.</p>`),
-    panel('Todavía no se puede hacer desde la web', 'info', '<p class="suave">Cambiar una corrección o su nota, añadir criterios, crear clases o alumnos, ver capturas o el modelo en 3D y las estadísticas. Los proyectos se crean en «Proyectos» y sus planos, rúbrica y modelo de referencia se suben en su página «Recursos». Las entregas se suben desde cada proyecto («Subir entrega»); el análisis lo hace el PC con Inventor.</p>'),
+    panel('Todavía no se puede hacer desde la web', 'info', '<p class="suave">Cambiar el texto de una corrección, añadir criterios, crear clases, ver capturas o el modelo en 3D y las estadísticas. Los proyectos se crean en «Proyectos» y sus planos, rúbrica y modelo de referencia se suben en su página «Recursos». Las entregas se suben desde cada proyecto («Subir entrega»); el análisis lo hace el PC con Inventor.</p>'),
     panel('Más', 'rejilla', `<ul class="lista-simple"><li><span class="texto"><b>Análisis automático</b><small>Lo que Inventor sacó de cada entrega.</small></span><a class="b chico" href="#analisis">Abrir</a></li><li><span class="texto"><b>Trabajos del PC</b><small>Lo que está esperando, en marcha o terminado.</small></span><a class="b chico" href="#trabajos">Abrir</a></li></ul>`)];
 };
 

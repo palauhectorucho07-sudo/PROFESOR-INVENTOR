@@ -22,7 +22,7 @@ function avisar(texto) {
   quitarAviso = setTimeout(() => { el.hidden = true; }, 5000);
 }
 function soloEnPC(que) {
-  dialogo(que, h('<div><p>Esto solo se puede hacer en el ordenador que tiene Inventor. Esta página de internet sirve para consultar.</p><p>Allí, abre el programa <b>Profesor Inventor</b> con su icono del escritorio (o con el archivo <b>ABRIR APP.bat</b> de su carpeta). Se abrirá esta misma web con los botones de corregir y abrir en Inventor.</p></div>'));
+  dialogo(que, h('<div><p>Esto solo se puede hacer en el ordenador que tiene Inventor. </p><p>Allí, abre el programa <b>Profesor Inventor</b> con su icono del escritorio (o con el archivo <b>ABRIR APP.bat</b> de su carpeta). Se abrirá esta misma web, y desde ella sí se abren las piezas en Inventor.</p></div>'));
 }
 const fallo = (que, e) => dialogo(que, h(`<p>${esc(e.message)}</p>`));
 

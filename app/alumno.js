@@ -142,6 +142,72 @@ function pestanaPiezas(e, d, archivo) {
   return rejilla;
 }
 
+/* ---------------- Lo que decide la profesora: la nota y darla por definitiva ---------------- */
+// Cambia la línea de la nota dentro del texto, que es de donde salen la pantalla y el PDF del alumno.
+// El reparto por apartados se quita porque ya no sumaría lo mismo. (backend\comun.ps1 hace lo mismo al importar.)
+function ponerNotaEnDoc(doc, linea) {
+  const l = String(doc || '').split(/\r?\n/);
+  const corte = l.findIndex(x => /^##\s/.test(x));
+  const intro = l.slice(0, corte < 0 ? l.length : corte).filter(x => !/^\s*\**\s*Apartados\s*:/i.test(x));
+  const resto = corte < 0 ? [] : l.slice(corte);
+  const i = intro.findIndex(x => /^\s*\**\s*NOTA[^:]{0,12}:/i.test(x));
+  if (i >= 0) intro[i] = linea;
+  else intro.splice(/^#\s/.test(intro[0] || '') ? 1 : 0, 0, '', linea, '');
+  return [...intro, ...resto].join('\n');
+}
+
+async function guardarCorreccion(id, cambio) {
+  const filas = await pedir(db.from('correcciones').update(cambio).eq('id', id).select('id'));
+  if (!filas.length) throw new Error('Esa corrección ya no existe. Recarga la página.');
+  await base(true);
+  await pintar(true);
+}
+
+function cambiarNota(corr, doc) {
+  const f = h(`<form class="renombrar">
+    <label>Nota sobre 10<input type="text" name="valor" inputmode="decimal" maxlength="5" required autocomplete="off"></label>
+    <p class="suave">Es la que saldrá en el PDF del alumno. El reparto por apartados deja de salir, porque ya no sumaría lo mismo.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('button', f);
+  const decir = t => { error.textContent = t; error.hidden = false; };
+  f.elements.valor.value = corr.nota != null ? nota(corr.nota) : '';
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    error.hidden = true;
+    const escrito = f.elements.valor.value.trim().replace(',', '.');
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(escrito) || Number(escrito) > 10) return decir('Escribe un número del 0 al 10, por ejemplo 7,5.');
+    const valor = Number(escrito), texto = `${nota(valor)} / 10 — puesta por la profesora`;
+    enviar.disabled = true;
+    try { await guardarCorreccion(corr.id, { nota: valor, nota_texto: texto, documento_md: ponerNotaEnDoc(doc, `NOTA: ${texto}`) }); }
+    catch (err) { enviar.disabled = false; return decir(err.message); }
+    $('#d-aviso').close();
+    avisar('Nota guardada.');
+  };
+  dialogo('Cambiar la nota', f);
+  f.elements.valor.focus(); f.elements.valor.select();
+}
+
+function barraProfe(d) {
+  if (!d.corr || d.corr.estado === 'superada') return null;
+  const borrador = d.corr.estado === 'borrador';
+  const el = h(`<div class="herramientas" style="margin-bottom:14px">
+    <span class="insig ${borrador ? 'aviso' : 'ok'}">${ico(borrador ? 'reloj' : 'check')}${borrador ? 'Borrador' : 'Definitiva'}</span>
+    <button type="button" class="b">Cambiar la nota</button>
+    <button type="button" class="b${borrador ? ' p' : ''}">${borrador ? 'Dar por definitiva' : 'Volver a borrador'}</button></div>`);
+  const [cambiar, estado] = $$('button', el);
+  cambiar.onclick = () => cambiarNota(d.corr, d.doc);
+  estado.onclick = async () => {
+    estado.disabled = true;
+    try { await guardarCorreccion(d.corr.id, { estado: borrador ? 'revisada' : 'borrador' }); avisar(borrador ? 'Corrección definitiva.' : 'Vuelve a ser un borrador.'); }
+    catch (err) { estado.disabled = false; fallo('Guardar la corrección', err); }
+  };
+  return el;
+}
+
+const SIN_CORREGIR = 'Esta entrega todavía no tiene corrección. La hace el PC con Inventor: mira cómo va en «Trabajos del PC».';
+
 function pestanaResumen(e, d) {
   const r = recuento(d.filas);
   const ir = filtro => () => { filtroPiezas = filtro; location.hash = `#alumno/${e.id}/piezas`; };
@@ -154,8 +220,10 @@ function pestanaResumen(e, d) {
     cifra({ icono: 'mal', tono: 'mal', nombre: 'Con errores', valor: r.conErrores, sub: 'Ver cuáles', alPulsar: ir('errores') }),
     cifra({ icono: 'reloj', tono: 'aviso', nombre: 'Sin anotar', valor: r.sinAnotar, sub: 'La corrección no las nombra', alPulsar: ir('sinanotar') })
   );
+  const barra = barraProfe(d);
+  if (barra) out.append(barra);
   out.append(cifras);
-  if (!d.corr) { out.append(panel('Sin corregir', 'reloj', vacio('Esta entrega todavía no tiene corrección. Se corrige desde la app del PC con Inventor.'))); return out; }
+  if (!d.corr) { out.append(panel('Sin corregir', 'reloj', vacio(SIN_CORREGIR))); return out; }
   const malas = d.filas.filter(f => f.errores.length);
   if (malas.length) {
     out.append(panel('Errores por pieza', 'aviso', `<ul class="lista-simple">${malas.map(f => `<li>${insignia(f.estado)}<a class="texto" href="#alumno/${esc(e.id)}/piezas/${encodeURIComponent(f.nombre)}"><b>${esc(f.nombre)}</b><small>${esc(enTexto(f.errores[0].titulo))}${f.errores.length > 1 ? ` · y ${f.errores.length - 1} más` : ''}</small></a></li>`).join('')}</ul>`));
@@ -166,9 +234,11 @@ function pestanaResumen(e, d) {
 }
 
 function pestanaCorreccion(e, d) {
-  if (!d.corr) return panel('Sin corregir', 'reloj', vacio('Esta entrega todavía no tiene corrección. Se corrige desde la app del PC con Inventor.'));
+  if (!d.corr) return panel('Sin corregir', 'reloj', vacio(SIN_CORREGIR));
   const p = panel('Corrección completa', 'ok');
   const vista = h('<div></div>');
+  const barra = barraProfe(d);
+  if (barra) p.append(barra);
   p.append(vista);
   window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, abrir: (pieza, b) => abrirEnInventor(e, pieza, b) });
   // Al final, la corrección en PDF para dársela al alumno
@@ -186,7 +256,7 @@ async function pestanaHistorial(B, e) {
   out.append(
     panel('Versiones de la corrección', 'historial', corrs.length ? `<ul class="lista-simple">${corrs.map(c => `<li><span class="cuadro">${ico('ok', 'p')}</span>
       <a class="texto" href="#correcciones/${esc(c.id)}"><b>Versión ${esc(c.version ?? 1)} · ${esc(cuando(c.fecha))}</b><small>${esc(c.entrega?.nombre_archivo || '')}</small></a>
-      <span class="insig ${c.estado === 'superada' ? 'gris' : 'azul'}">${esc(c.estado || 'borrador')}</span><span class="nota-chip">${esc(nota(c.nota))}</span></li>`).join('')}</ul>` : '<p class="vacio">Todavía no hay correcciones.</p>'),
+      <span class="insig ${c.estado === 'superada' ? 'gris' : 'azul'}">${esc(c.estado === 'revisada' ? 'definitiva' : c.estado || 'borrador')}</span><span class="nota-chip">${esc(nota(c.nota))}</span></li>`).join('')}</ul>` : '<p class="vacio">Todavía no hay correcciones.</p>'),
     panel('Entregas', 'subir', `<ul class="lista-simple">${suyas.map(x => {
       const a = analisis.find(y => y.entrega_id === x.id);
       return `<li><span class="cuadro">${ico('archivo', 'p')}</span><span class="texto"><b>${esc(x.nombre_archivo || 'Entrega')}</b><small>${esc(cuando(x.recibida || x.creado))}</small></span>${a ? `<a class="b chico" href="#analisis/${esc(a.id)}">Ver análisis</a>` : '<span class="suave">Sin análisis</span>'}</li>`;
@@ -215,9 +285,12 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   entera.onclick = () => abrirEnInventor(e, '', entera);
   const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
   if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
+  // solo las subidas desde la web: su .zip está guardado y el PC puede cogerlo otra vez
+  const otraVez = e.ruta_almacen && e.proyecto ? h(`<button type="button" class="b">${ico('rotar', 'p')}Volver a corregir</button>`) : null;
+  if (otraVez) otraVez.onclick = () => volverACorregir(e);
   const cab = titulo('usuario', e.codigo, `${e.clase} · ${e.proyecto?.nombre || 'Sin proyecto'}`,
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
-    entera, informe, mas);
+    entera, otraVez, informe, mas);
 
   const url = t => `#alumno/${e.id}/${t}`;
   const t = ['resumen', 'piezas', 'correccion', 'historial'].includes(tab) ? tab : 'piezas';
