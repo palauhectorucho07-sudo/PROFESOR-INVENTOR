@@ -168,12 +168,13 @@ function pestanaResumen(e, d) {
 function pestanaCorreccion(e, d) {
   if (!d.corr) return panel('Sin corregir', 'reloj', vacio('Esta entrega todavía no tiene corrección. Se corrige desde la app del PC con Inventor.'));
   const p = panel('Corrección completa', 'ok');
-  const b = h(`<button type="button" class="b chico">${ico('descargar', 'p')}Descargar</button>`);
-  b.onclick = () => descargar(`CORRECCION_${e.codigo}_${d.corr.fecha || ''}.md`, d.doc);
-  $('.panel-cab', p).append(b);
   const vista = h('<div></div>');
   p.append(vista);
   window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, abrir: (pieza, b) => abrirEnInventor(e, pieza, b) });
+  // Al final, la corrección en PDF para dársela al alumno
+  const fin = h(`<div class="herramientas" style="margin-top:18px"><button type="button" class="b p grande">${ico('descargar', 'p')}Descargar corrección (PDF)</button><span class="suave">Para dársela al alumno.</span></div>`);
+  $('button', fin).onclick = () => descargarCorreccion(e, d.corr, d.doc, $('button', fin));
+  p.append(fin);
   return p;
 }
 
@@ -212,8 +213,8 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   ]);
   const entera = h(`<button type="button" class="b">${ico('fuera', 'p')}Abrir entrega</button>`);
   entera.onclick = () => abrirEnInventor(e, '', entera);
-  const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}PDF para el alumno</button>`) : null;
-  if (informe) informe.onclick = () => crearInforme({ hash: e.origen_hash }, informe);
+  const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
+  if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
   const cab = titulo('usuario', e.codigo, `${e.clase} · ${e.proyecto?.nombre || 'Sin proyecto'}`,
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
     entera, informe, mas);

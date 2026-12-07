@@ -182,8 +182,8 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const t = ['resumen', 'estudiantes', 'entregas', 'correcciones', 'rubrica', 'recursos'].includes(tab) ? tab : 'resumen';
 
   const estado = !trabajos.length ? '<span class="insig gris">' + ico('reloj') + 'Sin entregas</span>' : cola.length ? '<span class="insig azul">' + ico('reloj') + 'En curso</span>' : '<span class="insig ok">' + ico('check') + 'Al día</span>';
-  const todosPdf = h(`<button type="button" class="b p">${ico('descargar', 'p')}PDF de todos los alumnos</button>`);
-  todosPdf.onclick = () => crearInforme({ proyecto: p.clave || p.nombre }, todosPdf);
+  const todosPdf = h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar todas las correcciones</button>`);
+  todosPdf.onclick = () => descargarTodas(p, hechos, todosPdf);
   const subir = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir entrega</button>`);
   subir.onclick = () => subirEntrega(p);
   const renombrar = h('<button type="button" class="b">Cambiar nombre</button>');
@@ -504,12 +504,14 @@ VISTAS.trabajos = async () => {
   const aviso = h(`<p class="alerta">${ico(pc.vivo ? 'ok' : 'reloj')}<span>${pc.vivo ? `El PC ${esc(pc.nombre)} está encendido y cogiendo trabajos.` : 'El PC con Inventor está apagado (o la app cerrada). Lo que esté «Esperando» se hará cuando se encienda.'}</span></p>`);
   const cuerpo = h('<section class="panel"></section>');
   if (!l.length) cuerpo.append(vacio('No hay trabajos.'));
+  const ultimo = l.find(t => t.estado === 'ok' && t.resultado?.entrega_id);
   for (const t of l) {
     const abierto = t.estado === 'pendiente' || t.estado === 'en_curso';
+    const ver = t.estado === 'ok' && t.resultado?.entrega_id ? `<p><a class="b p" href="#alumno/${esc(t.resultado.entrega_id)}/correccion">Ver la corrección y descargarla</a></p>` : '';
     const d = h(`<details class="pliegue"><summary>${insigniaDe(ESTADO_TRABAJO, t.estado)} ${esc(t.titulo || t.script)} <span class="suave">${esc(hora(t.creado))}</span></summary>
-      ${abierto ? htmlProgreso(t) : ''}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${t.salida ? `<pre class="log">${esc(t.salida)}</pre>` : '<p class="vacio">Sin salida todavía.</p>'}
+      ${abierto ? htmlProgreso(t) : ''}${ver}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${t.salida ? `<pre class="log">${esc(t.salida)}</pre>` : '<p class="vacio">Sin salida todavía.</p>'}
       ${abierto ? '<p><button type="button" class="b">Cancelar</button></p>' : ''}</details>`);
-    if (abiertos.has(t.id) || abierto) d.open = true;   // lo que está en marcha se ve desplegado, con su progreso
+    if (abiertos.has(t.id) || abierto || t === ultimo) d.open = true;   // lo que está en marcha se ve desplegado, con su progreso
     d.ontoggle = () => { if (d.open) abiertos.add(t.id); else abiertos.delete(t.id); };
     const b = $('button', d);
     if (b) b.onclick = async () => {

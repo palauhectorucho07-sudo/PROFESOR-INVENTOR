@@ -1,4 +1,4 @@
-// Lo que solo se puede hacer en el ordenador del profesor: abrir piezas en Inventor y crear el PDF de cada alumno.
+// Lo que solo se puede hacer en el ordenador del profesor: abrir piezas en Inventor.
 // Funciona cuando la web la sirve la app del PC (ABRIR APP.bat), que añade su código de acceso en <meta name="pi-pc">.
 'use strict';
 const PC = document.querySelector('meta[name="pi-pc"]')?.content || '';
@@ -43,19 +43,5 @@ async function abrirEnInventor(e, pieza = '', boton, elegir) {
       dialogo('No encuentro la entrega', h(`<p>${esc(r.mensaje)} Búscala una vez y la recordaré.</p>`), botones);
     } else avisar(r.mensaje || 'Abierto.');
   } catch (err) { $('#toast').hidden = true; fallo('Abrir en Inventor', err); }
-  finally { if (boton) boton.disabled = false; }
-}
-
-// que = { hash } (un alumno) o { proyecto } (todos los corregidos)
-async function crearInforme(que, boton) {
-  if (!PC) return soloEnPC('PDF para el alumno');
-  if (boton) boton.disabled = true;
-  avisar('Creando el PDF…');
-  try {
-    const r = await pc('/api/informe', que);
-    const avisos = r.informes.filter(i => i.aviso);
-    avisar(r.informes.length === 1 ? 'PDF creado. Se ha abierto la carpeta donde está.' : `${r.informes.length} PDF creados. Se ha abierto la carpeta.`);
-    if (avisos.length) dialogo('Revisa antes de subirlo', h(`<ul class="md">${avisos.map(i => `<li><b>${esc(i.alumno)}</b>: ${esc(i.aviso)}</li>`).join('')}</ul>`));
-  } catch (err) { $('#toast').hidden = true; fallo('PDF para el alumno', err); }
   finally { if (boton) boton.disabled = false; }
 }
