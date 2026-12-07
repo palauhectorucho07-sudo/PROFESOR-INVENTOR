@@ -4,4 +4,7 @@ if (window.top !== window.self) {
   document.documentElement.style.display = 'none';
   try { window.top.location = window.self.location.href; } catch { /* si no deja, se queda en blanco */ }
 }
+// El enlace de "he olvidado la contraseña" vuelve aquí: se apunta antes de que Supabase limpie la dirección
+window.PI_RECUPERAR = /[#&]type=recovery/.test(location.hash);
+window.PI_ENLACE_MALO = /[#&]error_code=/.test(location.hash);
 try { if (localStorage.getItem('pi_tema') === 'oscuro') document.documentElement.dataset.tema = 'oscuro'; } catch { /* sin almacenamiento */ }

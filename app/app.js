@@ -225,47 +225,68 @@ document.addEventListener('keydown', e => {
 });
 $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
-// Entrar o crear una cuenta. Cada cuenta solo ve sus propios datos (lo asegura la base de datos, no esta página).
-let creandoCuenta = false;
-function modoEntrar(alta) {
-  creandoCuenta = alta;
-  const f = $('#f-entrar');
-  $('#solo-alta').hidden = !alta;
-  f.clave2.required = alta; f.acepto.required = alta;
-  f.clave.autocomplete = alta ? 'new-password' : 'current-password';
-  $('#t-entrar').textContent = alta ? 'Crea tu cuenta. Tus datos solo los ves tú.' : 'Entra para ver tus correcciones.';
-  $('#b-entrar').textContent = alta ? 'Crear cuenta' : 'Entrar';
-  $('#t-modo').textContent = alta ? '¿Ya tienes cuenta?' : '¿No tienes cuenta?';
-  $('#l-modo').textContent = alta ? 'Entrar' : 'Crear una cuenta';
+// Entrar, crear una cuenta, pedir el enlace de recuperación o poner la contraseña nueva.
+// Cada cuenta solo ve sus propios datos (lo asegura la base de datos, no esta página).
+let modo = 'entrar';
+const MODOS = {
+  entrar: { texto: 'Entra para ver tus correcciones.', boton: 'Entrar', pie: '¿No tienes cuenta?', enlace: 'Crear una cuenta' },
+  alta: { texto: 'Crea tu cuenta. Tus datos solo los ves tú.', boton: 'Crear cuenta', pie: '¿Ya tienes cuenta?', enlace: 'Entrar' },
+  olvido: { texto: 'Escribe tu correo y te enviamos un enlace para poner una contraseña nueva.', boton: 'Enviar enlace', pie: '¿Te acuerdas?', enlace: 'Entrar' },
+  nueva: { texto: 'Pon tu contraseña nueva.', boton: 'Guardar contraseña', pie: '¿No quieres cambiarla?', enlace: 'Salir' }
+};
+function modoEntrar(nuevo) {
+  modo = nuevo;
+  const f = $('#f-entrar'), alta = modo === 'alta', repite = alta || modo === 'nueva';
+  $('#c-correo').hidden = modo === 'nueva'; f.correo.required = modo !== 'nueva';
+  $('#c-clave').hidden = modo === 'olvido'; f.clave.required = modo !== 'olvido';
+  $('#repetir').hidden = !repite; f.clave2.required = repite;
+  $('#solo-alta').hidden = !alta; f.acepto.required = alta;
+  $('#p-olvido').hidden = modo !== 'entrar';
+  f.clave.autocomplete = repite ? 'new-password' : 'current-password';
+  $('#t-entrar').textContent = MODOS[modo].texto;
+  $('#b-entrar').textContent = MODOS[modo].boton;
+  $('#t-modo').textContent = MODOS[modo].pie;
+  $('#l-modo').textContent = MODOS[modo].enlace;
   $('#e-entrar').textContent = '';
 }
-$('#l-modo').onclick = e => { e.preventDefault(); modoEntrar(!creandoCuenta); };
+$('#l-modo').onclick = e => { e.preventDefault(); if (modo === 'nueva') return cerrarSesion(); modoEntrar(modo === 'entrar' ? 'alta' : 'entrar'); };
+$('#l-olvido').onclick = e => { e.preventDefault(); modoEntrar('olvido'); };
 $('#l-privacidad').onclick = e => { e.preventDefault(); verPrivacidad(); };
 const ERRORES_CUENTA = {
   'Invalid login credentials': 'Correo o contraseña incorrectos.',
   'Email not confirmed': 'Todavía no has confirmado tu correo: abre el enlace que te ha llegado.',
   'User already registered': 'Ya hay una cuenta con ese correo. Entra con ella.',
-  'Signups not allowed for this instance': 'Ahora mismo no se pueden crear cuentas nuevas.'
+  'Signups not allowed for this instance': 'Ahora mismo no se pueden crear cuentas nuevas.',
+  'New password should be different from the old password.': 'La contraseña nueva tiene que ser distinta de la anterior.'
 };
-const errorCuenta = m => ERRORES_CUENTA[m] || (/rate limit|too many/i.test(m) ? 'Demasiados intentos. Espera unos minutos y vuelve a probar.' : /password/i.test(m) ? 'La contraseña no vale: usa al menos 10 caracteres, mejor una frase.' : 'No se ha podido. Revisa los datos e inténtalo otra vez.');
+const errorCuenta = m => ERRORES_CUENTA[m] || (/rate limit|too many|security purposes/i.test(m) ? 'Demasiados intentos. Espera unos minutos y vuelve a probar.' : /sending/i.test(m) ? 'No se ha podido enviar el correo. Inténtalo más tarde.' : /password/i.test(m) ? 'La contraseña no vale: usa al menos 10 caracteres, mejor una frase.' : 'No se ha podido. Revisa los datos e inténtalo otra vez.');
 $('#f-entrar').addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, boton = $('#b-entrar'), decir = t => { $('#e-entrar').textContent = t; };
   decir('');
-  const email = f.correo.value.trim(), password = f.clave.value;
-  if (creandoCuenta) {
+  const email = f.correo.value.trim(), password = f.clave.value, aqui = location.origin + location.pathname;
+  if (modo === 'alta' || modo === 'nueva') {
     if (password.length < 10) return decir('La contraseña tiene que tener al menos 10 caracteres.');
     if (password !== f.clave2.value) return decir('Las dos contraseñas no coinciden.');
-    if (!f.acepto.checked) return decir('Marca la casilla de que has leído cómo se guardan los datos.');
   }
+  if (modo === 'alta' && !f.acepto.checked) return decir('Marca la casilla de que has leído cómo se guardan los datos.');
   boton.disabled = true;
-  const { data, error } = creandoCuenta
-    ? await db.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+  const { data, error } = modo === 'alta' ? await db.auth.signUp({ email, password, options: { emailRedirectTo: aqui } })
+    : modo === 'olvido' ? await db.auth.resetPasswordForEmail(email, { redirectTo: aqui })
+    : modo === 'nueva' ? await db.auth.updateUser({ password })
     : await db.auth.signInWithPassword({ email, password });
   boton.disabled = false; f.clave.value = ''; f.clave2.value = '';
   if (error) return decir(errorCuenta(error.message));
-  if (!data.session) { modoEntrar(false); return decir('Cuenta creada. Te ha llegado un correo: abre el enlace para confirmarla y después entra aquí.'); }
+  // No se dice si el correo existe o no, para que nadie pueda averiguar quién tiene cuenta
+  if (modo === 'olvido') { modoEntrar('entrar'); return decir('Si hay una cuenta con ese correo, te llegará un enlace en unos minutos. Mira también en spam.'); }
+  if (modo === 'nueva') { const { data: s } = await db.auth.getSession(); return empezar(s.session); }
+  if (!data.session) { modoEntrar('entrar'); return decir('Cuenta creada. Te ha llegado un correo: abre el enlace para confirmarla y después entra aquí.'); }
   empezar(data.session);
 });
 
-db.auth.getSession().then(({ data }) => { if (data.session) empezar(data.session); else $('#entrar').hidden = false; });
+db.auth.getSession().then(({ data }) => {
+  if (data.session && !window.PI_RECUPERAR) return empezar(data.session);
+  $('#entrar').hidden = false;
+  if (data.session) modoEntrar('nueva');
+  else if (window.PI_ENLACE_MALO) { modoEntrar('olvido'); $('#e-entrar').textContent = 'Ese enlace ya no vale. Pide otro.'; }
+});
