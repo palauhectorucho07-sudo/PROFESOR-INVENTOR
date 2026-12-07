@@ -50,6 +50,21 @@ function nuevoProyecto() {
   dialogo('Nuevo proyecto', f);
 }
 
+// Sube un archivo al proyecto. Devuelve '' si ha ido bien, o el problema en palabras normales.
+async function guardarArchivoProyecto(proyecto, tipo, a) {
+  const t = TIPOS_PROYECTO[tipo];
+  if (!t.ext.includes((a.name.split('.').pop() || '').toLowerCase())) return `«${a.name}» no vale como ${t.nombre.toLowerCase()}: ${t.que}.`;
+  if (a.size > MAX_ARCHIVO_PROYECTO) return `«${a.name}» pasa de 50 MB.`;
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return 'Se ha cerrado tu sesión. Entra otra vez.';
+  const ruta = `${session.user.id}/${proyecto.id}/${tipo}/${azar()}_${nombreAlmacen(a.name)}`;
+  const { error: e1 } = await db.storage.from('proyectos').upload(ruta, a, { contentType: a.type || 'application/octet-stream', upsert: false });
+  if (e1) return textoError(e1, `No se ha podido subir «${a.name}». Revisa la conexión e inténtalo otra vez.`);
+  const { error: e2 } = await db.from('proyecto_archivos').insert({ proyecto_id: proyecto.id, tipo, ruta_almacen: ruta, nombre: a.name, bytes: a.size, sha256: await huellaDe(a) });
+  if (e2) { await db.storage.from('proyectos').remove([ruta]).catch(() => {}); return textoError(e2, `No se ha podido guardar «${a.name}».`); }
+  return '';
+}
+
 // proyecto = { id, nombre }
 function subirArchivosProyecto(proyecto) {
   const f = h(`<form class="renombrar">
@@ -75,16 +90,11 @@ function subirArchivosProyecto(proyecto) {
     const grande = archivos.find(a => a.size > MAX_ARCHIVO_PROYECTO);
     if (grande) return decir(`«${grande.name}» pasa de 50 MB.`);
     enviar.disabled = true; cancelar.disabled = true;
-    const { data: { session } } = await db.auth.getSession();
-    if (!session) { enviar.disabled = false; cancelar.disabled = false; return decir('Se ha cerrado tu sesión. Entra otra vez.'); }
     let hechos = 0;
     for (const a of archivos) {
       enviar.textContent = `Subiendo ${hechos + 1} de ${archivos.length}…`;
-      const ruta = `${session.user.id}/${proyecto.id}/${tipo}/${azar()}_${nombreAlmacen(a.name)}`;
-      const { error: e1 } = await db.storage.from('proyectos').upload(ruta, a, { contentType: a.type || 'application/octet-stream', upsert: false });
-      if (e1) { decir(textoError(e1, `No se ha podido subir «${a.name}». Revisa la conexión e inténtalo otra vez.`)); break; }
-      const { error: e2 } = await db.from('proyecto_archivos').insert({ proyecto_id: proyecto.id, tipo, ruta_almacen: ruta, nombre: a.name, bytes: a.size, sha256: await huellaDe(a) });
-      if (e2) { await db.storage.from('proyectos').remove([ruta]).catch(() => {}); decir(textoError(e2, `No se ha podido guardar «${a.name}».`)); break; }
+      const problema = await guardarArchivoProyecto(proyecto, tipo, a);
+      if (problema) { decir(problema); break; }
       hechos++;
     }
     enviar.disabled = false; cancelar.disabled = false;

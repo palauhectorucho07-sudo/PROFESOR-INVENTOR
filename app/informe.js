@@ -8,7 +8,7 @@ window.Informe = (() => {
   const GRAVEDAD = { '🔴': 'Grave', '🟠': 'Medio', '🟡': 'Leve' };
 
   function convertir(doc) {
-    const d = { nota: '', porque: '', resumen: '', secciones: [] };
+    const d = { nota: '', porque: '', resumen: '', apartados: [], secciones: [] };
     let sec = null, fallo = null, saltar = false, m;
     const nuevoFallo = (marca, texto) => { fallo = { tipo: 'fallo', gravedad: GRAVEDAD[marca], texto: limpio(texto), extra: [] }; sec.bloques.push(fallo); };
     for (const cruda of String(doc || '').replace(/^﻿/, '').split(/\r?\n/)) {
@@ -30,7 +30,8 @@ window.Informe = (() => {
         if ((m = x.match(/^NOTA[^:]*:\s*(.*)$/i))) {
           const [nota, ...resto] = m[1].split(/\s+[—–-]\s+/);
           d.nota = limpio(nota); d.porque = limpio(resto.join(' - '));
-        } else if ((m = x.match(/^Resumen:\s*(.*)$/i))) d.resumen = limpio(m[1].replace(/\s*·\s*⚠.*$/u, '').replace(/\s*·?\s*\d+\s+dudas?.*$/i, ''));
+        } else if ((m = x.match(/^Apartados:\s*(.*)$/i))) d.apartados = m[1].split(' · ').map(limpio).filter(Boolean);
+        else if ((m = x.match(/^Resumen:\s*(.*)$/i))) d.resumen = limpio(m[1].replace(/\s*·\s*⚠.*$/u, '').replace(/\s*·?\s*\d+\s+dudas?.*$/i, ''));
         else if ((m = x.match(/^Por qu.[^:]*:\s*(.*)$/i))) d.porque = limpio(m[1]);
         continue;
       }
@@ -147,6 +148,7 @@ window.Informe = (() => {
     y -= 4;
     if (!numero && d.nota) parrafo([[d.nota.replace(/^sin nota$/i, 'Sin nota'), true]]);
     if (d.porque) parrafo(d.porque[0].toUpperCase() + d.porque.slice(1));
+    if (d.apartados.length) { y -= 6; parrafo('Nota por apartados', { negrita: true }); for (const a of d.apartados) parrafo(a, { sangria: 10 }); y -= 4; }
     if (d.resumen) parrafo(d.resumen, { color: GRIS });
 
     for (const s of d.secciones) {

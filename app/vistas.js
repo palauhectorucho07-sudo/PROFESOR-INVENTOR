@@ -228,7 +228,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   }
 
   if (t === 'correcciones') return [...out, tablaCorrecciones(corrs)];
-  if (t === 'rubrica') return [...out, ...await rubricaProyecto(id)];
+  if (t === 'rubrica') return [...out, ...await rubricaProyecto(p)];
   if (t === 'recursos') return [...out, ...await recursosProyecto(p)];
 
   // Resumen
@@ -251,7 +251,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
     <div>${ico('cubo', 'p')}<dt>Piezas del plano</dt><dd>${Number(p.piezas_plano?.[0]?.count ?? 0)}</dd></div>
     <div>${ico('calendario', 'p')}<dt>Creado</dt><dd>${esc(fecha(p.creado) || '—')}</dd></div>
     <div>${ico('capas', 'p')}<dt>Archivos</dt><dd><a href="${url('recursos')}">${plural(archivos.length, 'archivo', 'archivos')}</a></dd></div>
-    <div>${ico('trofeo', 'p')}<dt>Rúbrica</dt><dd><a href="${url('rubrica')}">${rubrica.length ? `${plural(rubrica.length, 'apartado', 'apartados')} · ${nota(rubrica.reduce((s, r) => s + Number(r.puntos || 0), 0))} puntos` : 'Sin rúbrica'}</a></dd></div></dl>`);
+    <div>${ico('trofeo', 'p')}<dt>Rúbrica</dt><dd><a href="${url('rubrica')}">${p.rubrica_puntos ? 'Puntos puestos para la nota' : rubrica.length ? `${plural(rubrica.length, 'apartado', 'apartados')} · ${nota(rubrica.reduce((s, r) => s + Number(r.puntos || 0), 0))} puntos` : 'Sin rúbrica'}</a></dd></div></dl>`);
   const colaPanel = panel(`Cola de correcciones (${cola.length})`, 'ok', cola.length
     ? `<ul class="lista-simple">${cola.slice(0, 5).map(e => `<li><span class="cuadro">${ico('archivo', 'p')}</span><a class="texto" href="#alumno/${esc(e.id)}/piezas"><b>${esc(e.codigo)}</b><small>Entrega · ${esc(cuando(e.recibida || e.creado))}</small></a></li>`).join('')}</ul>`
     : '<p class="vacio">No hay entregas esperando corrección.</p>');
@@ -273,14 +273,17 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
 const tablaSimple = (cabeceras, filas) => `<div class="tabla-caja"><table><thead><tr>${cabeceras.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
 const GRAVEDAD_TXT = g => ({ grave: 'Alta', medio: 'Media', leve: 'Baja' })[g] ? `<span class="gravedad ${({ grave: 'Alta', medio: 'Media', leve: 'Baja' })[g]}">${({ grave: 'Alta', medio: 'Media', leve: 'Baja' })[g]}</span>` : '';
 
-async function rubricaProyecto(id) {
-  const [rubrica, criterios, errores] = await Promise.all([
+async function rubricaProyecto(p) {
+  const id = p.id;
+  const [archivos, rubrica, criterios, errores] = await Promise.all([
+    pedir(db.from('proyecto_archivos').select('nombre, ruta_almacen').eq('proyecto_id', id).eq('tipo', 'rubrica')),
     pedir(db.from('rubrica_apartados').select('apartado, que_mide, puntos, reparto').eq('proyecto_id', id).order('orden')),
     pedir(db.from('criterios').select('texto').eq('proyecto_id', id).order('orden')),
     pedir(db.from('catalogo_errores').select('pieza, error, como_arreglar, gravedad_habitual').eq('proyecto_id', id).order('orden'))
   ]);
   return [
-    panel('Rúbrica', 'rejilla', rubrica.length ? tablaSimple(['Apartado', 'Qué mide', 'Puntos', 'Reparto'], rubrica.map(r => `<tr><td>${esc(r.apartado)}</td><td>${esc(r.que_mide)}</td><td>${esc(nota(r.puntos))}</td><td>${esc(r.reparto)}</td></tr>`)) : '<p class="vacio">Este proyecto no tiene rúbrica.</p>'),
+    panelPuntos(p, archivos),
+    ...(rubrica.length ? [panel('Rúbrica leída en el PC', 'rejilla', tablaSimple(['Apartado', 'Qué mide', 'Puntos', 'Reparto'], rubrica.map(r => `<tr><td>${esc(r.apartado)}</td><td>${esc(r.que_mide)}</td><td>${esc(nota(r.puntos))}</td><td>${esc(r.reparto)}</td></tr>`)))] : []),
     panel('Criterios del proyecto', 'birrete', criterios.length ? `<ul class="md">${criterios.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ul>` : '<p class="vacio">Ninguno.</p>'),
     panel('Errores aprendidos', 'bombilla', errores.length ? tablaSimple(['Pieza', 'Error', 'Cómo se arregla', 'Gravedad'], errores.map(e => `<tr><td>${esc(e.pieza)}</td><td>${esc(e.error)}</td><td>${esc(e.como_arreglar)}</td><td>${GRAVEDAD_TXT(e.gravedad_habitual)}</td></tr>`)) : '<p class="vacio">Ninguno.</p>')
   ];

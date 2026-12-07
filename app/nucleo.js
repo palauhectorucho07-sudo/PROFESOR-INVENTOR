@@ -110,7 +110,7 @@ async function base(forzar) {
   const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
     pedir(db.from('grupos').select('id, nombre, curso').order('nombre')),
     pedir(db.from('alumnos').select('id, codigo, grupo_id').order('codigo')),
-    pedir(db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, piezas_plano(count)').order('nombre')),
+    pedir(db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre')),
     pedir(db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, recibida, creado').order('creado', { ascending: false })),
     pedir(db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }))
   ]);
