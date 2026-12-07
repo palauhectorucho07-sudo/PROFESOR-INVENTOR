@@ -1,0 +1,257 @@
+// Utilidades, iconos y datos comunes de la web. Todo se lee de Supabase con la sesión del profesor (RLS).
+// La clave pública se puede publicar: sin iniciar sesión no da acceso a ningún dato. Nunca pongas aquí la clave service_role.
+'use strict';
+const db = window.supabase.createClient('https://hwiangomjuglmblqvyta.supabase.co', 'sb_publishable_Ie9FH2eHW5ntcWeEfUX7HQ_kdH9j0Kb');
+
+const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const fecha = f => f ? new Date(f).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+const hora = f => f ? new Date(f).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+// "Hoy, 20:17" · "Ayer" · "12/05/2026". Las fechas sin hora se enseñan sin hora.
+function cuando(f) {
+  if (!f) return '—';
+  const d = new Date(f), hoy = new Date(), ayer = new Date(Date.now() - 86400000);
+  const conHora = String(f).length > 10 ? ', ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy' + conHora;
+  if (d.toDateString() === ayer.toDateString()) return 'Ayer' + conHora;
+  return fecha(f);
+}
+const nota = n => n == null ? '—' : String(n).replace('.', ',');
+async function pedir(consulta) { const { data, error } = await consulta; if (error) throw new Error(error.message); return data; }
+
+/* ---------------- Iconos (trazos basados en Lucide, licencia ISC) ---------------- */
+const ICONOS = {
+  cubo: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+  inicio: '<path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6a2 2 0 0 1 .7 1.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8H9v8"/>',
+  carpeta: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  capas: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  chispas: '<path d="M9.9 15.5A2 2 0 0 0 8.5 14.1L2.4 12.5a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/><path d="M20 3v4M22 5h-4"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+  campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  abajo: '<path d="m6 9 6 6 6-6"/>', derecha: '<path d="m9 18 6-6-6-6"/>', izquierda: '<path d="m15 18-6-6 6-6"/>',
+  plegar: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', desplegar: '<path d="m6 17 5-5-5-5M13 17l5-5-5-5"/>',
+  ordenar: '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
+  mas: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+  sumar: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
+  mas1: '<path d="M5 12h14M12 5v14"/>',
+  ampliar: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  encuadrar: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  rotar: '<path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16"/><path d="M8 16H3v5"/>',
+  mover: '<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',
+  reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  historial: '<path d="M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+  papelera: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
+  subir: '<path d="M12 13v8M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="m8 17 4-4 4 4"/>',
+  descargar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  usuario: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  usuarios: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  archivo: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
+  aviso: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/>',
+  mal: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  bombilla: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
+  birrete: '<path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.7 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.7 0zM22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  guardar: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+  fuera: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  barras: '<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  calendario: '<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/>',
+  filtro: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+  libro: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  rejilla: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  trofeo: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  estrella: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>'
+};
+const ico = (n, clase = '') => `<svg class="ico ${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
+// Lo que todavía no está conectado se ve, pero apagado y con su explicación
+const PRONTO = 'Pendiente: todavía no está conectado';
+const pronto = (html, clase = 'b') => `<button type="button" class="${clase}" disabled title="${PRONTO}">${html}</button>`;
+
+// Markdown sencillo: todo se escapa antes de dar formato
+function markdown(src) {
+  const lin = String(src || '').replace(/\r/g, '').split('\n'); let out = ''; let i = 0;
+  const inl = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
+  while (i < lin.length) {
+    const l = lin[i]; let m;
+    if (/^```/.test(l)) { let b = ''; i++; while (i < lin.length && !/^```/.test(lin[i])) b += lin[i++] + '\n'; i++; out += `<pre class="log">${esc(b)}</pre>`; continue; }
+    if ((m = l.match(/^(#{1,6})\s+(.*)/))) { out += `<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`; i++; continue; }
+    if (/^\s*\|/.test(l) && i + 1 < lin.length && /^\s*\|?\s*:?-{2,}/.test(lin[i + 1])) {
+      const celdas = s => s.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+      out += '<table><thead><tr>' + celdas(l).map(c => `<th>${inl(c)}</th>`).join('') + '</tr></thead><tbody>'; i += 2;
+      while (i < lin.length && /^\s*\|/.test(lin[i])) out += '<tr>' + celdas(lin[i++]).map(c => `<td>${inl(c)}</td>`).join('') + '</tr>';
+      out += '</tbody></table>'; continue;
+    }
+    if (/^\s*([-*+]|\d+\.)\s+/.test(l)) {
+      const ord = /^\s*\d+\./.test(l); out += ord ? '<ol>' : '<ul>';
+      while (i < lin.length && /^\s*([-*+]|\d+\.)\s+/.test(lin[i])) { const ind = lin[i].match(/^\s*/)[0].length; out += `<li style="margin-left:${ind * 8}px">${inl(lin[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''))}</li>`; i++; }
+      out += ord ? '</ol>' : '</ul>'; continue;
+    }
+    if (/^>\s?/.test(l)) { let b = ''; while (i < lin.length && /^>\s?/.test(lin[i])) b += inl(lin[i++].replace(/^>\s?/, '')) + '<br>'; out += `<blockquote>${b}</blockquote>`; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out += '<hr>'; i++; continue; }
+    if (!l.trim()) { i++; continue; }
+    let p = ''; while (i < lin.length && lin[i].trim() && !/^(#|\s*\||\s*([-*+]|\d+\.)\s|>|```)/.test(lin[i])) p += inl(lin[i++]) + ' ';
+    if (!p) { p = inl(l); i++; }
+    out += `<p>${p}</p>`;
+  }
+  return out;
+}
+
+/* ---------------- Datos ---------------- */
+let _base = null, _leido = 0;
+async function base(forzar) {
+  if (!forzar && _base && Date.now() - _leido < 30000) return _base;
+  const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
+    pedir(db.from('grupos').select('id, nombre, curso').order('nombre')),
+    pedir(db.from('alumnos').select('id, codigo, grupo_id').order('codigo')),
+    pedir(db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, piezas_plano(count)').order('nombre')),
+    pedir(db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, recibida, creado').order('creado', { ascending: false })),
+    pedir(db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }))
+  ]);
+  const por = l => new Map(l.map(x => [x.id, x]));
+  const G = por(grupos), A = por(alumnos), P = por(proyectos), E = por(entregas);
+  for (const e of entregas) {
+    e.proyecto = P.get(e.proyecto_id); e.alumno = A.get(e.alumno_id); e.grupo = G.get(e.alumno?.grupo_id);
+    e.codigo = e.alumno?.codigo || 'Sin código'; e.clase = e.grupo?.nombre || 'Sin clase'; e.corrs = [];
+  }
+  for (const c of correcciones) { c.entrega = E.get(c.entrega_id); c.entrega?.corrs.push(c); }
+  for (const e of entregas) e.corr = e.corrs.find(c => c.estado !== 'superada') || e.corrs[0];
+  // un alumno puede tener varias entregas del mismo proyecto: manda la corregida más reciente
+  const vistos = new Map();
+  for (const e of [...entregas].sort((a, b) => (b.corr ? 1 : 0) - (a.corr ? 1 : 0))) {
+    const k = `${e.proyecto_id}|${e.alumno_id || e.id}`;
+    if (!vistos.has(k)) vistos.set(k, e);
+  }
+  const trabajos = [...vistos.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+  _base = { grupos, alumnos, proyectos, entregas, correcciones, trabajos, G, A, P, E };
+  _leido = Date.now();
+  return _base;
+}
+
+// Cambia el nombre que se ve en la web de una clase ('grupos') o de un proyecto ('proyectos'). En el ordenador no cambia nada:
+// la importación recuerda este nombre y sigue encontrando el proyecto por su clave (el nombre de la carpeta).
+function cambiarNombre(tabla, id, actual, que) {
+  const f = h(`<form class="renombrar"><p class="suave">Solo cambia cómo se llama aquí, en la web. En tu ordenador sigue igual.</p>
+    <label>Nombre<input type="text" name="nombre" maxlength="80" required autocomplete="off" spellcheck="false"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [guardar, cancelar] = $$('button', f);
+  f.nombre.value = actual;
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const nuevo = f.nombre.value.trim().replace(/\s+/g, ' ');
+    const decir = t => { error.textContent = t; error.hidden = false; };
+    if (!nuevo) return decir('Escribe un nombre.');
+    if (nuevo === actual) return $('#d-aviso').close();
+    guardar.disabled = true;
+    const { error: e } = await db.from(tabla).update({ nombre: nuevo }).eq('id', id);
+    guardar.disabled = false;
+    if (e) return decir(e.code === '23505' ? 'Ya hay uno con ese nombre.' : 'No se ha podido guardar. Inténtalo otra vez.');
+    $('#d-aviso').close();
+    await base(true);
+    await pintar(true);
+    avisar(`Ahora se llama «${nuevo}».`);
+  };
+  dialogo(que, f);
+  f.nombre.focus(); f.nombre.select();
+}
+
+// El PC está encendido (con la app abierta) si ha dado señales hace menos de 90 segundos
+async function estadoPC() {
+  const l = await pedir(db.from('dispositivos').select('nombre, ultimo_latido').eq('revocado', false));
+  const vivo = l.find(d => d.ultimo_latido && Date.now() - new Date(d.ultimo_latido) < 90000);
+  return { vivo: !!vivo, nombre: vivo?.nombre, ultimo: l.map(d => d.ultimo_latido).filter(Boolean).sort().pop() };
+}
+
+// Criterios y errores aprendidos, de más reciente a más antiguo
+async function aprendizajes() {
+  const [criterios, errores] = await Promise.all([
+    pedir(db.from('criterios').select('id, proyecto_id, fecha, texto, aplica_a, orden').order('orden')),
+    pedir(db.from('catalogo_errores').select('id, proyecto_id, pieza, error, como_arreglar, gravedad_habitual, ultimo_previo, veces_previas, orden').order('orden'))
+  ]);
+  const plano = s => String(s || '').replace(/\*\*|`/g, '').trim();
+  const lista = [
+    ...criterios.map(c => ({ tipo: c.proyecto_id ? 'proyecto' : 'profesor', clase: 'Criterio', titulo: plano(c.texto).split(/(?<=[.:])\s/)[0], texto: plano(c.texto), proyecto_id: c.proyecto_id, fecha: c.fecha })),
+    ...errores.map(e => ({ tipo: e.proyecto_id ? 'proyecto' : 'inventor', clase: 'Error aprendido', titulo: plano(e.error), texto: plano(e.como_arreglar), pieza: e.pieza, proyecto_id: e.proyecto_id, fecha: e.ultimo_previo, gravedad: e.gravedad_habitual }))
+  ];
+  const t = f => { const x = Date.parse(f); return Number.isNaN(x) ? 0 : x; };
+  return lista.sort((a, b) => t(b.fecha) - t(a.fecha));
+}
+
+/* ---------------- Piezas de una entrega cruzadas con su corrección ---------------- */
+const ESTADOS = {
+  ausente: { n: 'Pieza ausente', c: 'mal', i: 'mal', p: 0, g: 'Alta' },
+  grave: { n: 'Error grave', c: 'mal', i: 'mal', p: 1, g: 'Alta' },
+  medio: { n: 'Error medio', c: 'aviso', i: 'aviso', p: 2, g: 'Media' },
+  leve: { n: 'Error leve', c: 'leve', i: 'aviso', p: 3, g: 'Baja' },
+  noverificable: { n: 'No verificable', c: 'gris', i: 'info', p: 4, g: '' },
+  pendiente: { n: 'Pendiente de revisión', c: 'gris', i: 'reloj', p: 5, g: '' },
+  sinanotar: { n: 'Sin anotar', c: 'gris', i: 'reloj', p: 6, g: '' },
+  correcta: { n: 'Correcta', c: 'ok', i: 'check', p: 7, g: '' }
+};
+const insignia = k => `<span class="insig ${ESTADOS[k].c}">${ico(ESTADOS[k].i)}${ESTADOS[k].n}</span>`;
+
+const norm = s => String(s || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+const codigos = s => (String(s || '').match(/\d{2}(?:[._ -]\d{2}){2,}/g) || []).map(norm);
+
+// La corrección es un texto: cada fallo se enlaza con su pieza por el número de plano o por el nombre del archivo.
+// Lo que no se pueda enlazar va a «Toda la entrega»; lo que no se nombre queda «Sin anotar» (no se da por bueno).
+function cruzar(piezas, doc, hayCorreccion) {
+  const d = doc ? window.Correccion.analizar(doc) : { grupos: [], bien: [], tareas: [], meta: [] };
+  const filas = piezas.map(p => {
+    const nombre = String(p.archivo || p.part_number || '?').split(/[\\/]/).pop();
+    return { nombre, pieza: p, base: norm(nombre.replace(/\.(ipt|iam)$/i, '')), cods: [...codigos(p.part_number), ...codigos(nombre)], errores: [], bien: false };
+  });
+  // El nombre de archivo completo («Eje.ipt») vale aunque sea muy corto
+  const archivo = (f, texto) => /\.(ipt|iam)$/i.test(f.nombre) && new RegExp(`(^|[^\\p{L}\\p{N}_])${f.nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'iu').test(texto);
+  const nombra = (f, texto) => archivo(f, texto) || f.cods.some(c => codigos(texto).includes(c)) || (f.base.length >= 4 && norm(texto).includes(f.base));
+  const casa = texto => {
+    const porArchivo = filas.filter(f => archivo(f, texto));
+    if (porArchivo.length) return porArchivo;
+    const porCodigo = filas.filter(f => f.cods.some(c => codigos(texto).includes(c)));
+    if (porCodigo.length) return porCodigo;
+    const porNombre = filas.filter(f => f.base.length >= 4 && norm(texto).includes(f.base));
+    const largo = Math.max(0, ...porNombre.map(f => f.base.length));
+    return porNombre.filter(f => f.base.length === largo);
+  };
+  const sueltas = [], general = [];
+  for (const g of d.grupos) {
+    if (/faltan/i.test(g.nombre)) { g.items.forEach(i => sueltas.push({ nombre: i.titulo, ausente: true, errores: [i] })); continue; }
+    if (!g.items.length) { if (g.bien.length) casa(g.nombre).forEach(f => { f.bien = true; }); continue; }   // «**Pieza** — 🟢»
+    const suyas = /repiten|global|patrones/i.test(g.nombre) ? [] : casa(g.nombre);
+    if (suyas.length) suyas.forEach(f => f.errores.push(...g.items));
+    else if (/p[aá]g|\.ip|\.iam/i.test(g.nombre) || codigos(g.nombre).length) sueltas.push({ nombre: g.nombre.replace(/\s*\(p[aá]g[^)]*\)/i, ''), errores: g.items });
+    else general.push(...g.items.map(i => ({ ...i, grupo: g.nombre })));
+  }
+  for (const linea of [...d.bien, ...d.grupos.flatMap(g => g.bien)]) filas.forEach(f => { if (nombra(f, linea)) f.bien = true; });
+  const todas = [...filas, ...sueltas];
+  for (const f of todas) {
+    const t = new Set(f.errores.map(e => e.tipo));
+    f.estado = f.ausente ? 'ausente' : ['grave', 'medio', 'leve'].find(x => t.has(x))
+      || (f.errores.length ? 'noverificable' : !hayCorreccion ? 'pendiente' : f.bien ? 'correcta' : 'sinanotar');
+    f.n = f.errores.filter(e => ['grave', 'medio', 'leve'].includes(e.tipo)).length;
+  }
+  todas.sort((a, b) => ESTADOS[a.estado].p - ESTADOS[b.estado].p || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  if (general.length) {
+    const t = new Set(general.map(e => e.tipo));
+    todas.unshift({ nombre: 'Toda la entrega', general: true, errores: general, estado: ['grave', 'medio', 'leve'].find(x => t.has(x)) || 'noverificable', n: general.filter(e => ['grave', 'medio', 'leve'].includes(e.tipo)).length });
+  }
+  return { filas: todas, doc: d };
+}
+
+async function detalleEntrega(e, corrId) {
+  const corr = (corrId && e.corrs.find(c => c.id === corrId)) || e.corr;
+  let doc = '', analisisId = corr?.analisis_id;
+  if (corr) doc = (await pedir(db.from('correcciones').select('documento_md').eq('id', corr.id).single())).documento_md || '';
+  if (!analisisId) analisisId = (await pedir(db.from('analisis').select('id, fecha').eq('entrega_id', e.id).order('fecha', { ascending: false }).limit(1)))[0]?.id;
+  const piezas = analisisId ? await pedir(db.from('analisis_piezas').select('archivo, part_number, descripcion, material, volumen_cm3, n_operaciones, avisos').eq('analisis_id', analisisId).order('archivo')) : [];
+  const c = cruzar(piezas, doc, !!corr);
+  return { corr, doc, analisisId, filas: c.filas, parsed: c.doc };
+}

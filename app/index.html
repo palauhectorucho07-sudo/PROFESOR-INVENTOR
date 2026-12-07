@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFFFFF">
+<title>Profesor Inventor · Mis correcciones</title>
+<script src="tema.js"></script>
+<link rel="preload" href="InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="web.css">
+<link rel="stylesheet" href="cx.css">
+</head>
+<body>
+<main id="entrar" class="entrar" hidden>
+  <form id="f-entrar">
+    <div class="marca" translate="no"><i data-ico="cubo"></i><span>Profesor Inventor</span></div>
+    <p id="t-entrar">Entra para ver tus correcciones.</p>
+    <label>Correo<input type="email" name="correo" autocomplete="username" spellcheck="false" maxlength="254" required></label>
+    <label>Contraseña<input type="password" name="clave" autocomplete="current-password" maxlength="72" required></label>
+    <div id="solo-alta" hidden>
+      <label>Repite la contraseña<input type="password" name="clave2" autocomplete="new-password" maxlength="72"></label>
+      <p class="suave chico">Mínimo 10 caracteres. Mejor una frase que no uses en otro sitio.</p>
+      <label class="casilla"><input type="checkbox" name="acepto"> He leído <a href="#" id="l-privacidad">cómo se guardan los datos</a>.</label>
+    </div>
+    <button class="b p ancho grande" type="submit" id="b-entrar">Entrar</button>
+    <p class="error" id="e-entrar" role="alert"></p>
+    <p class="cambiar-modo"><span id="t-modo">¿No tienes cuenta?</span> <a href="#" id="l-modo">Crear una cuenta</a></p>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <header class="barra">
+    <button type="button" class="b saltar" id="b-saltar">Saltar al contenido</button>
+    <button type="button" class="b solo plano b-menu" id="b-menu" aria-label="Abrir el menú"><i data-ico="menu"></i></button>
+    <a class="marca" href="#inicio" translate="no" aria-label="Profesor Inventor, ir al inicio"><i data-ico="cubo"></i><span>Profesor Inventor</span></a>
+    <nav class="arriba" id="arriba" aria-label="Secciones" hidden></nav>
+    <button type="button" class="buscador-global" id="b-buscar" aria-label="Buscar en Profesor Inventor"><i data-ico="buscar"></i><span>Buscar en Profesor Inventor…</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="tema" id="b-tema" role="switch" aria-checked="false" aria-label="Modo oscuro"><i data-ico="sol"></i><span class="pista"></span></button>
+    <button type="button" class="b solo plano b-avisos" id="b-avisos" aria-label="Actividad reciente" aria-haspopup="menu"><i data-ico="campana"></i><span class="punto" id="punto" hidden></span></button>
+    <button type="button" class="cuenta" id="b-cuenta" aria-haspopup="menu" aria-label="Tu cuenta"><span class="avatar" id="iniciales"></span><span class="nombre corta" id="quien"></span><i data-ico="abajo"></i></button>
+  </header>
+  <div class="zona">
+    <nav class="lateral" id="lateral" aria-label="Menú principal"></nav>
+    <aside class="explorador" id="explorador" aria-label="Explorador de carpetas" hidden></aside>
+    <main id="vista" tabindex="-1"></main>
+  </div>
+</div>
+
+<aside id="actividad" class="actividad" aria-live="polite" aria-label="Lo que está haciendo el PC" hidden></aside>
+<dialog id="d-buscar" class="arriba-del-todo" aria-label="Buscar en Profesor Inventor"></dialog>
+<dialog id="d-aviso"></dialog>
+<noscript><p>Esta página necesita JavaScript.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="correccion.js"></script>
+<script src="nucleo.js"></script>
+<script src="pc.js"></script>
+<script src="piezas.js"></script>
+<script src="alumno.js"></script>
+<script src="entrega.js"></script>
+<script src="proyecto.js"></script>
+<script src="progreso.js"></script>
+<script src="cuenta.js"></script>
+<script src="vistas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
