@@ -22,7 +22,9 @@ function avisar(texto) {
   quitarAviso = setTimeout(() => { el.hidden = true; }, 5000);
 }
 function soloEnPC(que) {
-  dialogo(que, h('<div><p>Esto solo se puede hacer en el ordenador que tiene Inventor. </p><p>Allí, abre el programa <b>Profesor Inventor</b> con su icono del escritorio (o con el archivo <b>ABRIR APP.bat</b> de su carpeta). Se abrirá esta misma web, y desde ella sí se abren las piezas en Inventor.</p></div>'));
+  // Desde internet una web no puede abrir programas del PC. La app del PC sirve esta misma web en su direccion local: ahi si funciona.
+  const enlace = h('<div class="herramientas" style="margin-top:12px"><a class="b p" href="http://localhost:8765/web/" target="_blank" rel="noopener">Abrir la versión del PC</a></div>');
+  dialogo(que, h('<div><p>Desde internet no se puede abrir Inventor: solo se abre en el ordenador que lo tiene instalado. </p><p><b>1.</b> En ese ordenador, abre el programa <b>Profesor Inventor</b> (su icono del escritorio o el archivo <b>ABRIR APP.bat</b>).</p><p><b>2.</b> Pulsa el botón de abajo. Se abre esta misma web desde el PC y ahí sí se abren las piezas en Inventor (la primera vez tendrás que iniciar sesión).</p></div>'), enlace);
 }
 const fallo = (que, e) => dialogo(que, h(`<p>${esc(e.message)}</p>`));
 
