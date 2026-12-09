@@ -1,8 +1,8 @@
 // Lo que solo se puede hacer en el ordenador del profesor: abrir piezas en Inventor.
 // Dos formas de llegar a la app del PC (ABRIR APP.bat):
 //  - la web servida por la propia app: lleva su código de acceso en <meta name="pi-pc"> y habla con ella directamente;
-//  - la web de internet: abre una pestaña nueva en http://localhost:8765/abrir?... (una navegación normal, sin permisos del navegador).
-//    Esa pestaña es de la app del PC, que abre la entrega en Inventor.
+//  - la web de internet: navega a http://localhost:8765/abrir?... (una navegación normal, sin permisos del navegador).
+//    Esa página es de la app del PC, que abre la entrega en Inventor y vuelve a esta web.
 'use strict';
 const PC = document.querySelector('meta[name="pi-pc"]')?.content || '';
 const APP_PC = 'http://localhost:8765';
@@ -27,18 +27,15 @@ function avisar(texto, ms = 5000) {
 }
 const fallo = (que, e) => dialogo(que, h(`<p>${esc(e.message)}</p>`));
 
-// Desde la web de internet: una pestaña nueva a la app del PC. Lleva la dirección de esta web como "referencia" (así la app sabe que viene de aquí y abre sola).
+// Desde la web de internet: se va un momento a la app del PC (en esta misma pestaña), que abre Inventor y devuelve aquí.
+// Lleva la dirección de esta web como "referencia" (así la app sabe que viene de aquí y abre sola).
 function abrirDesdeInternet(e, pieza) {
   if (!e.origen_hash) return fallo('Abrir en Inventor', new Error('Esta entrega no tiene huella: no se puede buscar en el ordenador.'));
   const a = document.createElement('a');
   a.href = `${APP_PC}/abrir?hash=${encodeURIComponent(e.origen_hash)}&pieza=${encodeURIComponent(pieza || '')}`;
-  a.target = '_blank';
-  a.rel = 'noopener';
   a.referrerPolicy = 'unsafe-url';
   document.body.append(a);
   a.click();
-  a.remove();
-  avisar('Se abre una pestaña nueva con la app de tu ordenador. Si da error, abre antes el programa Profesor Inventor (ABRIR APP.bat) y vuelve a pulsar.', 9000);
 }
 
 // pieza vacía = la entrega entera
