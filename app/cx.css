@@ -8,7 +8,7 @@
 .cx-titulo { min-width: 0; flex: 1; }
 .cx-titulo h3 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .cx-contadores { display: flex; flex-wrap: wrap; gap: 8px; }
-.cx-contadores button { display: flex; align-items: baseline; gap: 6px; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 5px; padding: 4px 11px; cursor: pointer; transition: background-color .12s ease, transform .1s var(--salida); }
+.cx-contadores button { display: flex; align-items: baseline; gap: 6px; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 999px; padding: 5px 13px; cursor: pointer; transition: background-color .12s ease, transform .1s var(--salida); }
 .cx-contadores b { font-size: 15px; color: var(--c); }
 .cx-contadores span { font-size: 13px; color: var(--suave); }
 .cx-contadores button[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 18%, var(--panel)); border-color: var(--c); }
@@ -18,13 +18,13 @@
 .cx-progreso { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; color: var(--suave); white-space: nowrap; }
 .cx-barra { flex: 1; height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; }
 .cx-barra i { display: block; height: 100%; background: var(--ok); transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s var(--salida); }
-.cx-pestanas { display: flex; gap: 2px; border-bottom: 1px solid var(--borde); margin-bottom: 14px; overflow-x: auto; }
-.cx-pestanas button { font: inherit; font-size: 14px; color: var(--suave); background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 13px; cursor: pointer; white-space: nowrap; }
-.cx-pestanas button[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--acento); font-weight: 600; }
+.cx-pestanas { display: flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; border-radius: 999px; background: var(--panel2); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.cx-pestanas button { font: inherit; font-size: 14px; color: var(--suave); background: none; border: 0; border-radius: 999px; padding: 8px 15px; cursor: pointer; white-space: nowrap; transition: background-color .15s ease, color .15s ease; }
+.cx-pestanas button[aria-selected="true"] { color: var(--texto); background: var(--panel); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
 .cx-herramientas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; font-size: 13.5px; color: var(--suave); }
-.cx-herramientas input[type=search] { flex: 1; min-width: 200px; width: auto; font: inherit; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 9px; padding: 8px 12px; }
+.cx-herramientas input[type=search] { flex: 1; min-width: 200px; width: auto; font: inherit; color: var(--texto); background: var(--panel2); border: 1px solid transparent; border-radius: 999px; padding: 9px 16px; }
 .cx-herramientas input[type=checkbox] { width: auto; margin: 0 5px 0 0; accent-color: var(--acento); }
-.cx-herramientas .cx-todo { font: inherit; color: var(--texto); background: none; border: 1px solid var(--borde); border-radius: 9px; padding: 6px 12px; cursor: pointer; }
+.cx-herramientas .cx-todo { font: inherit; color: var(--texto); background: none; border: 1px solid var(--borde); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 .cx-grupo { margin-bottom: 12px; }
 .cx-grupo > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; padding: 8px 2px; font-weight: 600; font-size: 14.5px; list-style: none; }
 .cx-grupo > summary::before { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s var(--salida); }
@@ -32,9 +32,9 @@
 .cx-grupo > summary > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cx-puntos { display: flex; gap: 5px; }
 .cx-puntos em { font-style: normal; font-size: 12px; min-width: 22px; text-align: center; border-radius: 99px; padding: 0 6px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--texto); }
-.cx-item { border: 1px solid var(--borde); border-radius: 6px; margin-bottom: 6px; transition: opacity .15s ease; }
+.cx-item { border: 1px solid var(--borde); border-radius: 14px; margin-bottom: 6px; transition: opacity .15s ease; }
 .cx-item.hecho { opacity: .55; }
-.cx-abrir { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--texto); background: none; border: 0; border-radius: 6px; padding: 10px 12px; cursor: pointer; }
+.cx-abrir { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--texto); background: none; border: 0; border-radius: 14px; padding: 12px 14px; cursor: pointer; }
 .cx-chip { flex: none; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--texto); min-width: 62px; }
 .cx-chip::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
 .cx-t { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -63,7 +63,7 @@
 .cx-donde-pieza { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cx-uno h4 { margin: 12px 14px 12px; font-size: 18px; line-height: 1.4; letter-spacing: -.01em; }
 .cx-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
-.cx-pie button { font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 9px; padding: 9px 16px; cursor: pointer; transition: transform .1s var(--salida); }
+.cx-pie button { font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 999px; padding: 9px 18px; cursor: pointer; transition: transform .1s var(--salida); }
 .cx-pie button:active:not(:disabled) { transform: scale(.97); }
 .cx-pie button:disabled { opacity: .4; cursor: default; }
 .cx-pie small { color: var(--suave); text-align: center; }
@@ -72,7 +72,7 @@
 .cx-tareas label { display: flex; gap: 12px; padding: 12px 14px; cursor: pointer; }
 .cx-tareas li:has(input:checked) { opacity: .55; }
 .cx-tareas li:has(input:checked) .md { text-decoration: line-through; }
-.cx-bien { border: 1px solid var(--borde); border-radius: 6px; padding: 10px 12px; margin-bottom: 6px; }
+.cx-bien { border: 1px solid var(--borde); border-radius: 14px; padding: 10px 12px; margin-bottom: 6px; }
 .cx-bien > b { display: block; font-size: 13.5px; margin-bottom: 2px; overflow-wrap: anywhere; }
 .cx-tabla { margin-bottom: 18px; overflow-x: auto; }
 .cx-tabla h4 { margin: 0 0 6px; font-size: 14.5px; }
@@ -91,4 +91,4 @@
 }
 
 .cx-sinnota { display: inline-block; margin-left: 8px; font-size: 12.5px; font-weight: 600; color: var(--suave); vertical-align: middle; }
-.cx-inventor { justify-self: start; font: inherit; font-size: 13px; font-weight: 600; color: var(--sobre-acento, #fff); background: var(--acento); border: 0; border-radius: 5px; padding: 6px 12px; margin: 4px 0; cursor: pointer; }
+.cx-inventor { justify-self: start; font: inherit; font-size: 13px; font-weight: 600; color: var(--sobre-acento, #fff); background: var(--acento); border: 0; border-radius: 999px; padding: 7px 14px; margin: 4px 0; cursor: pointer; }

@@ -73,7 +73,7 @@ window.Escena = function (lienzo) {
     { id: 'tapa', m: M.tapa, lado, sep: .35, color: [.62, .64, .68], metal: 1, rug: .32 },
     { id: 'separador', m: M.separador, lado, sep: .65, color: [.95, .70, .34], metal: 1, rug: .25 },
     { id: 'rodamiento', m: M.rodamiento, lado, sep: 1.0, color: [.90, .92, .95], metal: 1, rug: .12 },
-    { id: 'soporte', m: M.soporte, lado, sep: 1.45, color: [.85, .17, .012], metal: .55, rug: .38, agujeros: true },
+    { id: 'soporte', m: M.soporte, lado, sep: 1.45, color: [.16, .17, .19], metal: .55, rug: .38, agujeros: true },
     { id: 'tornillos', m: M.tornillos, lado, sep: 2.0, color: [.20, .20, .23], metal: .9, rug: .24 }
   );
 

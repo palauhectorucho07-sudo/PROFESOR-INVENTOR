@@ -15,23 +15,20 @@
   // x, y: posición en pantalla (-1..1) · s: tamaño · c: cabeceo · g: guiñada · b: balanceo
   // sep: despiece · plano: modo plano · ver: opacidad · palabra: letras gigantes
   const base = { x: 0, y: 0, s: 1, c: .34, g: .95, b: 0, sep: 0, plano: 0, ver: 1, palabra: 0, falta: 0, enfoque: 0 };
+  // color: la luz que da brillo a los bordes (neutra; en el plano, las líneas claras)
+  const LUZ = [.62, .64, .70];
   const CLAVES = {
-    inicio:   { x: .42, y: -.04, s: 1.12, c: .36, g: .92, b: -.16, palabra: 1, color: [1, .42, .10] },
-    entrega:  { x: -.44, s: 1.05, c: .16, g: 1.5, b: .10, color: [.62, .58, 1] },
-    plano:    { x: .40, s: 1.12, c: .36, g: 1.25, b: -.06, plano: 1, color: [.22, .76, 1] },
-    despiece: { x: .12, y: -.30, s: .92, c: .34, g: 1.22, b: -.05, sep: 1, falta: 1, color: [.80, .84, .95] },
-    fallos:   { x: .42, s: 1.12, c: .30, g: .72, b: -.10, sep: .22, enfoque: 1, color: [1, .30, .24] },
-    nota:     { x: -.45, s: 1.0, c: .30, g: 2.35, b: .14, color: [.22, .88, .55] },
-    aprende:  { x: .45, s: .90, c: -.26, g: .62, b: .20, sep: .35, color: [1, .70, .14] },
-    copias:   { x: -.45, s: .92, c: .42, g: -.72, b: -.12, color: [.55, .72, 1] },
-    app:      { x: .62, y: -.2, s: .72, c: .30, g: .50, b: .30, ver: .32, color: [1, .42, .10] },
-    nube:     { x: -.50, s: .82, c: .55, g: 1.9, b: -.40, color: [.62, .58, 1] },
-    instalar: { x: 0, y: .30, s: .62, c: .22, g: 1.45, sep: .8, ver: .22, color: [.22, .76, 1] },
-    entrar:   { x: -.44, y: -.04, s: 1.08, c: .36, g: .95, b: -.16, palabra: .8, color: [1, .42, .10] }
+    inicio:   { x: .42, y: -.04, s: 1.12, c: .36, g: .92, b: -.16, palabra: 1, color: LUZ },
+    plano:    { x: .40, s: 1.12, c: .36, g: 1.25, b: -.06, plano: 1, color: [.86, .89, .96] },
+    despiece: { x: -.42, y: -.04, s: .70, c: .34, g: 1.22, b: -.05, sep: 1, falta: 1, color: [.30, .31, .35] },
+    fallos:   { x: .42, s: 1.12, c: .30, g: .72, b: -.10, sep: .22, enfoque: 1 },
+    nota:     { x: -.45, s: 1.0, c: .30, g: 2.35, b: .14, color: LUZ },
+    app:      { x: .62, y: -.2, s: .72, c: .30, g: .50, b: .30, ver: 0, color: LUZ },
+    entrar:   { x: .10, y: .34, s: .62, c: .22, g: 1.45, sep: .8, ver: 0, color: LUZ }
   };
   // en móvil la pieza va arriba y el texto debajo
   const movil = matchMedia('(max-width: 860px)');
-  const DENSAS = ['app', 'instalar', 'entrar', 'nota', 'fallos'];
+  const DENSAS = ['app', 'entrar', 'nota', 'fallos'];
   function clave(nombre) {
     const k = { ...base, ...CLAVES[nombre] };
     if (movil.matches) { k.x = 0; k.y = .46; k.s *= nombre === 'despiece' ? .66 : .78; if (DENSAS.includes(nombre)) k.ver = Math.min(k.ver, .35); }
@@ -102,6 +99,7 @@
     raiz.style.setProperty('--py', `${(1 - actual.y) * 50}%`);
     palabra.style.opacity = actual.palabra;
     lienzo.style.opacity = actual.ver;
+    raiz.style.setProperty('--ver', actual.ver.toFixed(3));
     barra.style.transform = `scaleX(${scrollY / Math.max(1, raiz.scrollHeight - innerHeight)})`;
 
     if (motor) {
@@ -136,7 +134,7 @@
   addEventListener('resize', pedir);
   document.addEventListener('visibilitychange', () => { antes = 0; pedir(); });
 
-  /* ---------- El texto aparece al llegar ---------- */
+  /* ---------- La nota cuenta hasta su valor al llegar ---------- */
   function contar(el) {
     const fin = Number(el.dataset.cuenta), dec = Number(el.dataset.decimales || 0);
     const escribir = v => { el.textContent = v.toFixed(dec).replace('.', ','); };
@@ -148,12 +146,11 @@
   const mirar = new IntersectionObserver(lista => {
     for (const e of lista) {
       if (!e.isIntersecting) continue;
-      e.target.classList.add('vista');
-      $$('[data-cuenta]', e.target).forEach(contar);
+      contar(e.target);
       mirar.unobserve(e.target);
     }
-  }, { threshold: .3 });
-  escenas.forEach(s => mirar.observe(s));
+  }, { threshold: .6 });
+  $$('[data-cuenta]').forEach(n => mirar.observe(n));
   pedir();
 
   /* ---------- Inicio de sesión (la misma cuenta que la app) ---------- */

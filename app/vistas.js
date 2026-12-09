@@ -12,121 +12,78 @@ const tarjetaAprendizaje = (a, B, entero) => {
 };
 
 /* ---------------- Inicio ---------------- */
-let elegidaInicio = null, buscaInicio = '', filtroInicio = '';
+// Poco y claro: lo que falta por corregir, cómo van las notas, la semana y las últimas correcciones.
+let buscaInicio = '';   // el repaso automático no repinta mientras se busca (ver enMarcha)
+const COLORES_FALLO = [['graves', 'c-grave', 'graves'], ['medios', 'c-medio', 'medios'], ['leves', 'c-leve', 'leves']];
+
+// Franja de colores con los fallos de una corrección: rojo, naranja, amarillo; verde si no tiene
+function franja(c) {
+  if (!c) return '<div class="franja vacia" aria-hidden="true"><i style="--n:1"></i></div>';
+  const partes = COLORES_FALLO.filter(([k]) => c[k] > 0);
+  if (!partes.length) return '<div class="franja" aria-hidden="true"><i class="c-ok" style="--n:1"></i></div>';
+  return `<div class="franja" aria-hidden="true">${partes.map(([k, cls]) => `<i class="${cls}" style="--n:${Number(c[k])}"></i>`).join('')}</div>`;
+}
+const textoFallos = c => {
+  const l = COLORES_FALLO.filter(([k]) => c?.[k] > 0).map(([k, , n]) => `${c[k]} ${c[k] === 1 ? n.replace(/s$/, '') : n}`);
+  return l.length ? l.join(', ') : 'sin fallos';
+};
+
+function anillo(valor, max, texto, sub) {
+  const r = 58, l = +(2 * Math.PI * r).toFixed(1);
+  const resto = valor == null ? l : +(l * (1 - Math.min(1, valor / max))).toFixed(1);
+  const el = h(`<div class="anillo" style="--l:${l};--resto:${l}"><svg viewBox="0 0 136 136" aria-hidden="true"><circle class="pista" cx="68" cy="68" r="${r}"/><circle class="valor" cx="68" cy="68" r="${r}"/></svg><b>${esc(texto)}<small>${esc(sub)}</small></b></div>`);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.style.setProperty('--resto', resto)));   // se dibuja al entrar
+  return el;
+}
 
 VISTAS.inicio = async () => {
-  const [B, ap] = await Promise.all([base(), aprendizajes()]);
+  const B = await base();
   const corregidos = B.trabajos.filter(t => t.corr);
   const pendientes = B.trabajos.filter(t => !t.corr);
-  const hoy = corregidos.filter(t => [t.corr.fecha, t.corr.creado].some(f => f && new Date(f).toDateString() === new Date().toDateString())).length;
+  const notas = corregidos.map(t => t.corr.nota).filter(n => n != null).map(Number);
+  const ahora = new Date().getHours();
+  const saludo = ahora < 14 ? 'Buenos días' : ahora < 21 ? 'Buenas tardes' : 'Buenas noches';
+  const hoyTxt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
-  const nuevo = h(`<button type="button" class="b p">${ico('mas1', 'p')}Corregir una entrega</button>`);
-  nuevo.onclick = () => corregirEntrega();
-  const saludo = cabeceraPagina('inicio', 'Inicio', 'Tus clases y correcciones.', nuevo);
+  const nombre = YO.nombre.split(/\s+/)[0];
+  const cab = h(`<header class="saludo entra"><div><h1>${esc(saludo)}, ${esc(nombre)}</h1><p>${esc(hoyTxt.charAt(0).toUpperCase() + hoyTxt.slice(1))}</p></div></header>`);
 
-  const cifras = h('<div class="cifras"></div>');
-  cifras.append(
-    cifra({ icono: 'birrete', nombre: 'Mis clases', valor: B.grupos.length, sub: plural(B.alumnos.length, 'alumno', 'alumnos'), href: '#clases' }),
-    cifra({ icono: 'archivo', tono: 'mal', nombre: 'Entregas pendientes', valor: pendientes.length, sub: pendientes.length ? 'Requieren corrección' : 'Todo corregido', href: '#proyectos' }),
-    cifra({ icono: 'ok', tono: 'ok', nombre: 'Corregidas hoy', valor: hoy, sub: plural(corregidos.length, 'trabajo corregido', 'trabajos corregidos') + ' en total', href: '#correcciones' }),
-    cifra({ icono: 'libro', nombre: 'Criterios', valor: ap.length, sub: 'Criterios y errores guardados', href: '#aprendizajes' })
-  );
+  // 1. Lo que falta por corregir: lo más importante, en negro
+  const foco = h(`<section class="foco entra" style="--i:1"><h2>Entregas por corregir</h2>
+    <p class="cifra-foco">${pendientes.length}<small>${pendientes.length ? 'esperando' : 'todo corregido'}</small></p>
+    <div class="pie"><button type="button" class="b grande">${ico('subir', 'p')}Corregir una entrega</button>${pendientes.length ? '<a class="b grande plano" href="#trabajos">Ver cómo van</a>' : ''}</div></section>`);
+  $('button', foco).onclick = () => corregirEntrega();
 
-  // Columna 1: árbol de trabajos corregidos
-  const izquierda = h(`<section class="panel"><div class="panel-cab"><h2>Corregidos</h2></div>
-    <div class="herramientas"><label class="buscar">${ico('buscar', 'p')}<span class="sr">Buscar alumno o proyecto</span><input type="search" placeholder="Buscar alumno o proyecto…" autocomplete="off"></label>
-    <select aria-label="Filtrar trabajos"><option value="">Todos</option><option value="graves">Con graves</option><option value="dudas">Con dudas</option></select></div>
-    <div class="zona-arbol"></div></section>`);
-  const centro = h(`<section class="panel" aria-live="polite"></section>`);
-  const entrada = $('input', izquierda), selector = $('select', izquierda), zona = $('.zona-arbol', izquierda);
-  entrada.value = buscaInicio; selector.value = filtroInicio;
+  // 2. Nota media, en un anillo
+  const media = notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null;
+  const tNota = h(`<a class="tarjeta entra" style="--i:2" href="#correcciones"><div class="tarjeta-cab"><h2>Nota media</h2>${ico('flecha')}</div></a>`);
+  tNota.append(anillo(media, 10, media == null ? '—' : nota(media.toFixed(1)), notas.length ? `de ${plural(notas.length, 'nota', 'notas')}` : 'sin notas'));
 
-  const visibles = () => corregidos.filter(t =>
-    (!buscaInicio || `${t.codigo} ${t.clase} ${t.proyecto?.nombre} ${t.nombre_archivo}`.toLowerCase().includes(buscaInicio)) &&
-    (!filtroInicio || t.corr[filtroInicio] > 0));
-  if (!corregidos.some(t => t.id === elegidaInicio)) elegidaInicio = [...corregidos].sort((a, b) => String(b.corr.fecha).localeCompare(String(a.corr.fecha)))[0]?.id || null;
+  // 3. Correcciones de los últimos 7 días, en barras
+  const dias = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d; });
+  const actuales = B.correcciones.filter(c => c.estado !== 'superada');
+  const porDia = dias.map(d => actuales.filter(c => { const f = new Date(c.creado || c.fecha); return f >= d && f < new Date(d.getTime() + 86400000); }).length);
+  const tope = Math.max(1, ...porDia), semana = porDia.reduce((s, n) => s + n, 0);
+  const letra = new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' });
+  const tSemana = h(`<a class="tarjeta entra" style="--i:3" href="#correcciones"><div class="tarjeta-cab"><h2>Esta semana</h2>${ico('flecha')}</div>
+    <p class="total">${semana}<small>${semana === 1 ? 'corregida' : 'corregidas'}</small></p>
+    <div class="semana" role="img" aria-label="${esc(porDia.map((n, i) => `${letra.format(dias[i])}: ${n}`).join(', '))}">${porDia.map((n, i) => `<div${i === 6 ? ' class="hoy"' : ''}><i class="${n ? 'lleno' : ''}" style="--a:${Math.round(100 * n / tope)}%;--i:${i}"></i><span>${esc(letra.format(dias[i]).toUpperCase())}</span></div>`).join('')}</div></a>`);
 
-  function pintarArbol() {
-    const lista = visibles();
-    const ul = h('<ul class="arbol"></ul>');
-    const clases = porClases(B, lista).filter(c => c.proyectos.size);
-    const buscando = !!(buscaInicio || filtroInicio);
-    const e = B.E.get(elegidaInicio);
-    for (const c of clases) {
-      const total = [...c.proyectos.values()].reduce((s, p) => s + p.trabajos.length, 0);
-      ul.append(nodo({
-        clave: 'h:' + c.id, texto: c.nombre, num: total, abierto: buscando || idClase(e?.grupo) === c.id,
-        hijos: () => [...c.proyectos.values()].map(p => nodo({
-          clave: `h:${c.id}:${p.id}`, texto: p.nombre, num: p.trabajos.length, abierto: buscando || e?.proyecto_id === p.id,
-          hijos: () => p.trabajos.map(t => nodo({
-            texto: `${t.codigo} — ${t.nombre_archivo || 'entrega'}`, icono: 'archivo', ok: true, actual: t.id === elegidaInicio,
-            alPulsar: () => { elegidaInicio = t.id; pintarArbol(); pintarCentro(); }
-          }))
-        }))
-      }));
-    }
-    zona.replaceChildren(clases.length ? ul : vacio(corregidos.length ? 'No hay nada con ese filtro.' : 'Todavía no hay trabajos corregidos.'));
-  }
-  entrada.oninput = () => { buscaInicio = entrada.value.trim().toLowerCase(); pintarArbol(); };
-  selector.onchange = () => { filtroInicio = selector.value; pintarArbol(); };
+  const portada = h('<div class="portada"></div>');
+  portada.append(foco, tNota, tSemana);
 
-  // Columna 2: revisión de la corrección elegida
-  let turnoCentro = 0;
-  async function pintarCentro() {
-    const mio = ++turnoCentro;
-    const lista = visibles().length ? visibles() : corregidos;
-    const e = B.E.get(elegidaInicio);
-    const i = lista.findIndex(t => t.id === elegidaInicio);
-    const flecha = (paso, icono, etiqueta) => {
-      const b = h(`<button type="button" class="b solo chico" aria-label="${etiqueta}">${ico(icono, 'p')}</button>`);
-      b.disabled = !lista[i + paso];
-      b.onclick = () => { elegidaInicio = lista[i + paso].id; pintarArbol(); pintarCentro(); };
-      return b;
-    };
-    const cab = h(`<div class="panel-cab"><h2>Última corrección</h2></div>`);
-    if (!e) { centro.replaceChildren(cab, vacio('Cuando haya una corrección, aquí verás su resumen.', 'centro')); return; }
-    cab.append(flecha(-1, 'izquierda', 'Corrección anterior'), flecha(1, 'derecha', 'Corrección siguiente'), botonMas([
-      { t: 'Abrir la corrección', i: 'ok', href: `#alumno/${e.id}/correccion` },
-      { t: 'Ver las piezas', i: 'cubo', href: `#alumno/${e.id}/piezas` },
-      { t: 'Ver el proyecto', i: 'capas', href: '#proyectos/' + e.proyecto_id }
-    ], 'Más opciones', 'b solo chico'));
-    const finalizada = e.corr.estado === 'borrador' ? '<span class="insig aviso">' + ico('reloj') + 'Borrador</span>' : '<span class="insig ok">' + ico('check') + 'Corrección finalizada</span>';
-    const ficha = h(`<div class="alumno-ficha"><div class="texto">Alumno: <b>${esc(e.codigo)}</b><small>${esc(e.clase)} · ${esc(e.proyecto?.nombre || '')}</small></div>
-      <span class="suave">${esc(cuando(e.corr.fecha))}</span>${finalizada}</div>`);
-    centro.replaceChildren(cab, ficha, vacio('Cargando…'));
-    let d;
-    try { d = await detalleEntrega(e); } catch (err) { if (mio === turnoCentro) centro.replaceChildren(cab, ficha, h(`<p class="alerta">No se ha podido cargar: ${esc(err.message)}</p>`)); return; }
-    if (mio !== turnoCentro) return;
-    const r = recuento(d.filas);
-    const malas = d.filas.filter(f => f.errores.length);
-    const resumen = h(`<dl class="recuento">
-        <div><dt>Nota</dt><dd>${esc(nota(e.corr.nota))}</dd></div>
-        <div><dt>Piezas</dt><dd>${r.evaluadas}</dd></div>
-        <div><dt>Correctas</dt><dd>${r.correctas}</dd></div>
-        <div><dt>Con errores</dt><dd>${r.conErrores}</dd></div>
-        ${r.sinAnotar ? `<div><dt>Sin anotar</dt><dd>${r.sinAnotar}</dd></div>` : ''}</dl>`);
-    const tabla = h(`<div><h3>Piezas con errores (${malas.length})</h3>${malas.length
-      ? `<div class="tabla-caja"><table><thead><tr><th>Pieza</th><th>Estado</th><th class="menos">Error detectado</th><th>Gravedad</th></tr></thead><tbody>${malas.slice(0, 5).map(f => `<tr>
-          <td><a class="nombre" href="#alumno/${esc(e.id)}/piezas/${encodeURIComponent(f.nombre)}">${esc(f.nombre)}</a></td><td>${insignia(f.estado)}</td>
-          <td class="menos">${esc(enTexto(f.errores[0].titulo))}${f.errores.length > 1 ? ` <span class="suave">(+${f.errores.length - 1})</span>` : ''}</td><td>${gravedad(f.estado)}</td></tr>`).join('')}</tbody></table></div>
-          ${malas.length > 5 ? `<p><a class="enlace" href="#alumno/${esc(e.id)}/piezas">Ver las ${malas.length}${ico('derecha', 'p')}</a></p>` : ''}`
-      : '<p class="vacio">No hay errores anotados.</p>'}</div>`);
-    const consejo = d.parsed.tareas?.[0] || malas.flatMap(f => f.errores).find(x => x.arreglo)?.arreglo;
-    centro.replaceChildren(cab, ficha, resumen, tabla);
-    if (consejo) centro.append(h(`<section class="bloque"><div><h4>Lo primero que tiene que hacer</h4><div class="md">${markdown(consejo)}</div></div></section>`));
-  }
-  pintarArbol();
-  pintarCentro();
-
-  // Columna 3: últimos aprendizajes
-  const derecha = h(`<section class="panel"><div class="panel-cab"><h2>Últimos criterios</h2></div></section>`);
-  if (!ap.length) derecha.append(vacio('Todavía no hay criterios guardados.'));
-  for (const a of ap.slice(0, 4)) derecha.append(h(`<a class="aprendizaje" href="#aprendizajes">${tarjetaAprendizaje(a, B)}</a>`));
-  derecha.append(h(`<a class="b ancho" href="#aprendizajes">Ver todos (${ap.length})</a>`));
-
-  const tres = h('<div class="tres"></div>');
-  tres.append(izquierda, centro, derecha);
-  return [saludo, cifras, tres];
+  // 4. Últimas correcciones: una tarjeta por alumno, con su nota y la franja de fallos
+  const ultimos = [...corregidos].sort((a, b) => String(b.corr.creado || b.corr.fecha).localeCompare(String(a.corr.creado || a.corr.fecha))).slice(0, 8);
+  const lista = h(`<div class="ultimas"></div>`);
+  ultimos.forEach((t, i) => lista.append(h(`<a class="alumno-tarjeta entra" style="--i:${4 + i}" href="#alumno/${esc(t.id)}/piezas" aria-label="${esc(`${t.codigo}, ${t.proyecto?.nombre || ''}: ${t.corr.nota != null ? 'nota ' + nota(t.corr.nota) : 'sin nota'}, ${textoFallos(t.corr)}`)}">
+    <div class="arriba"><div class="quien"><b>${esc(t.codigo)}</b><small>${esc(t.proyecto?.nombre || 'Sin proyecto')} · ${esc(t.clase)}</small></div>
+      <span class="calif${t.corr.nota == null ? ' sin' : ''}">${t.corr.nota == null ? '—' : esc(nota(t.corr.nota))}</span></div>
+    ${franja(t.corr)}
+    <div class="abajo"><span>${esc(cuando(t.corr.creado || t.corr.fecha))}</span><span>${t.corr.estado === 'borrador' ? 'Borrador' : 'Definitiva'}</span></div></a>`)));
+  const cabLista = h(`<div class="seccion-cab"><h2>Últimas correcciones</h2>${corregidos.length > 8 ? '<a class="enlace" href="#correcciones">Ver todas</a>' : ''}</div>`);
+  const leyenda = h('<p class="leyenda" style="margin:-6px 0 14px"><span class="c-grave">Grave</span><span class="c-medio">Medio</span><span class="c-leve">Leve</span><span class="c-ok">Sin fallos</span></p>');
+  const nada = vacio('Cuando corrijas la primera entrega, aparecerá aquí.', 'centro');
+  return [cab, portada, cabLista, ...(ultimos.length ? [leyenda, lista] : [nada])];
 };
 
 /* ---------------- Explorador: abre el último alumno corregido ---------------- */
@@ -147,8 +104,12 @@ async function listaProyectos() {
   const rejilla = h('<div class="rejilla"></div>');
   const fichas = B.proyectos.map(p => {
     const t = B.trabajos.filter(x => x.proyecto_id === p.id);
-    return h(`<a class="ficha" href="#proyectos/${esc(p.id)}"><b>${ico('capas', 'g')}${esc(p.nombre)}</b><small>${esc(p.se_reconoce_por || '')}</small>
-      <small>${plural(Number(p.piezas_plano?.[0]?.count ?? 0), 'pieza en el plano', 'piezas en el plano')}</small><small>${plural(t.length, 'entrega', 'entregas')} · ${plural(t.filter(x => x.corr).length, 'corregida', 'corregidas')}</small></a>`);
+    const hechas = t.filter(x => x.corr).length;
+    // la barra dice de un vistazo cuánto falta: negro lo corregido, gris lo que espera
+    return h(`<a class="ficha" href="#proyectos/${esc(p.id)}"><b>${ico('capas', 'g')}${esc(p.nombre)}</b>
+      <small>${plural(Number(p.piezas_plano?.[0]?.count ?? 0), 'pieza en el plano', 'piezas en el plano')}</small>
+      <div class="avance" role="img" aria-label="${hechas} de ${t.length} corregidas"><i style="--n:${hechas}"></i><i class="falta" style="--n:${t.length - hechas}"></i></div>
+      <small>${t.length ? `${hechas} de ${plural(t.length, 'entrega corregida', 'entregas corregidas')}` : 'Sin entregas todavía'}</small></a>`);
   });
   const busca = h(`<div class="herramientas" style="margin-bottom:14px"><label class="buscar">${ico('buscar', 'p')}<span class="sr">Buscar proyecto</span><input type="search" placeholder="Buscar proyecto…" autocomplete="off"></label><a class="b" href="#recursos">${ico('libro', 'p')}Recursos y rúbricas</a><button type="button" class="b p">${ico('sumar', 'p')}Nuevo proyecto</button></div>`);
   $('button', busca).onclick = nuevoProyecto;
@@ -186,12 +147,16 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   todosPdf.onclick = () => descargarTodas(p, hechos, todosPdf);
   const subir = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir entrega</button>`);
   subir.onclick = () => subirEntrega(p);
-  const renombrar = h('<button type="button" class="b">Cambiar nombre</button>');
-  renombrar.onclick = () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto');
+  // lo que se usa poco va en «Más opciones», para que la cabecera no se llene de botones
+  const mas = botonMas([
+    { t: 'Cambiar nombre', i: 'ajustes', fn: () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto') },
+    { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }
+  ]);
+  if (hechos.length) todosPdf.classList.remove('p');
   const out = [
-    migas([['Clases', '#clases'], ...(clases.length === 1 ? [[clases[0], '#clases']] : []), [p.nombre, null, 'capas']]),
+    migas([['Proyectos', '#proyectos'], ...(clases.length === 1 ? [[clases[0], '#clases']] : []), [p.nombre, null, 'capas']]),
     cabeceraPagina('cubo', p.nombre, [clases.join(', ') || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
-      estado, subir, renombrar, hechos.length ? todosPdf : null),
+      estado, hechos.length ? todosPdf : null, subir, mas),
     pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['estudiantes', 'Estudiantes', 'usuarios', url('estudiantes')], ['entregas', 'Entregas', 'archivo', url('entregas')], ['correcciones', 'Correcciones', 'ok', url('correcciones')], ['rubrica', 'Rúbrica', 'rejilla', url('rubrica')], ['recursos', 'Recursos', 'capas', url('recursos')]], t)
   ];
 
@@ -266,8 +231,8 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
 
   const rejilla = h('<div class="proyecto-rejilla"><div></div><div></div></div>');
   rejilla.children[0].append(tablaAlumnos(8));
-  rejilla.children[1].append(info, colaPanel);
-  return [...out, cifras, rejilla, actividad];
+  rejilla.children[1].append(colaPanel, info, actividad);
+  return [...out, cifras, rejilla];
 };
 
 const tablaSimple = (cabeceras, filas) => `<div class="tabla-caja"><table><thead><tr>${cabeceras.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
@@ -355,7 +320,7 @@ function tablaCorrecciones(corrs) {
       { t: 'Alumno', valor: c => c.entrega?.codigo || '', pinta: c => `<a class="nombre" href="#correcciones/${esc(c.id)}">${esc(c.entrega?.codigo || 'Sin alumno')}</a>` },
       { t: 'Proyecto', valor: c => c.entrega?.proyecto?.nombre || '', pinta: c => `${esc(c.entrega?.proyecto?.nombre || '—')}<br><span class="suave">${esc(c.entrega?.clase || '')}</span>` },
       { t: 'Nota', valor: c => c.nota ?? -1, pinta: c => c.nota != null ? `<span class="nota-chip">${esc(nota(c.nota))}</span>` : '<span class="suave">—</span>' },
-      { t: 'Fallos', valor: c => (c.graves || 0) * 10000 + (c.medios || 0) * 100 + (c.leves || 0), pinta: c => [['graves', 'mal'], ['medios', 'aviso'], ['leves', 'leve'], ['dudas', 'gris']].filter(([k]) => c[k] > 0).map(([k, t]) => `<span class="insig ${t}">${Number(c[k])} ${k}</span>`).join(' ') || '<span class="suave">Sin fallos apuntados</span>' },
+      { t: 'Fallos', valor: c => (c.graves || 0) * 10000 + (c.medios || 0) * 100 + (c.leves || 0), pinta: c => `<div class="fallos-fila">${franja(c)}<span>${esc(textoFallos(c))}${c.dudas > 0 ? ` · ${plural(Number(c.dudas), 'duda', 'dudas')}` : ''}</span></div>` },
       { t: 'Fecha', clase: 'menos', valor: c => c.fecha || '', pinta: c => `${esc(cuando(c.fecha))}${c.estado === 'superada' ? '<br><span class="suave">Versión antigua</span>' : ''}` }
     ],
     alPulsar: c => { location.hash = '#correcciones/' + c.id; },
@@ -448,7 +413,6 @@ VISTAS.ajustes = async () => {
   return [cabeceraPagina('ajustes', 'Ajustes', 'Tu cuenta y la aplicación.'), cuenta, apariencia,
     panel('PC con Inventor', 'ajustes', `<p>${pc.vivo ? `<span class="insig ok">${ico('check')}Encendido</span> ${esc(pc.nombre)} está cogiendo trabajos.` : `<span class="insig gris">${ico('reloj')}Apagado</span> ${pc.ultimo ? 'Visto por última vez: ' + esc(hora(pc.ultimo)) : 'Todavía no se ha conectado ninguno.'}`}</p>
       <p class="suave">Consultar las correcciones no necesita el PC. Analizar una entrega nueva sí.</p>`),
-    panel('Todavía no se puede hacer desde la web', 'info', '<p class="suave">Cambiar el texto de una corrección, añadir criterios, crear clases, ver capturas o el modelo en 3D y las estadísticas. Los proyectos se crean en «Proyectos» y sus planos, rúbrica y modelo de referencia se suben en su página «Recursos». Las entregas se suben desde cada proyecto («Subir entrega»); el análisis lo hace el PC con Inventor.</p>'),
     panel('Más', 'rejilla', `<ul class="lista-simple"><li><span class="texto"><b>Análisis automático</b><small>Lo que Inventor sacó de cada entrega.</small></span><a class="b chico" href="#analisis">Abrir</a></li><li><span class="texto"><b>Trabajos del PC</b><small>Lo que está esperando, en marcha o terminado.</small></span><a class="b chico" href="#trabajos">Abrir</a></li></ul>`)];
 };
 

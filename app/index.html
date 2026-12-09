@@ -15,8 +15,20 @@
 </head>
 <body>
 <main id="entrar" class="entrar" hidden>
+  <section class="entrar-lado" aria-hidden="true">
+    <div class="marca" translate="no"><span class="sello"><i data-ico="cubo"></i></span><span>Profesor Inventor</span></div>
+    <p class="entrar-frase">Cada pieza, revisada.</p>
+    <div class="entrar-muestra">
+      <div class="muestra-fila"><span class="muestra-chip grave"></span><b>EJE.ipt</b><span>Diámetro 30 mm, el plano pide 32</span></div>
+      <div class="muestra-fila"><span class="muestra-chip medio"></span><b>TAPA.ipt</b><span>Chaflán de 2 mm en vez de 1</span></div>
+      <div class="muestra-fila"><span class="muestra-chip leve"></span><b>ARANDELA.ipt</b><span>Falta la descripción</span></div>
+      <div class="muestra-fila"><span class="muestra-chip ok"></span><b>RODILLO.ipt</b><span>Correcta</span></div>
+      <div class="muestra-nota"><b>7,5</b><span>de 10</span></div>
+    </div>
+  </section>
   <form id="f-entrar">
-    <div class="marca" translate="no"><i data-ico="cubo"></i><span>Profesor Inventor</span></div>
+    <div class="marca solo-movil" translate="no"><span class="sello"><i data-ico="cubo"></i></span><span>Profesor Inventor</span></div>
+    <h1 id="h-entrar">Hola de nuevo</h1>
     <p id="t-entrar">Entra para ver tus correcciones.</p>
     <label id="c-correo">Correo<input type="email" name="correo" autocomplete="username" spellcheck="false" maxlength="254" required></label>
     <label id="c-clave">Contraseña<input type="password" name="clave" autocomplete="current-password" maxlength="72" required></label>
@@ -35,21 +47,24 @@
 </main>
 
 <div id="app" class="app" hidden>
-  <header class="barra">
-    <button type="button" class="b saltar" id="b-saltar">Saltar al contenido</button>
-    <button type="button" class="b solo plano b-menu" id="b-menu" aria-label="Abrir el menú"><i data-ico="menu"></i></button>
-    <a class="marca" href="#inicio" translate="no" aria-label="Profesor Inventor, ir al inicio"><i data-ico="cubo"></i><span>Profesor Inventor</span></a>
-    <nav class="arriba" id="arriba" aria-label="Secciones" hidden></nav>
-    <button type="button" class="buscador-global" id="b-buscar" aria-label="Buscar en Profesor Inventor"><i data-ico="buscar"></i><span>Buscar en Profesor Inventor…</span><kbd>Ctrl K</kbd></button>
-    <button type="button" class="tema" id="b-tema" role="switch" aria-checked="false" aria-label="Modo oscuro"><i data-ico="sol"></i><span class="pista"></span></button>
-    <button type="button" class="b solo plano b-avisos" id="b-avisos" aria-label="Actividad reciente" aria-haspopup="menu"><i data-ico="campana"></i><span class="punto" id="punto" hidden></span></button>
-    <button type="button" class="cuenta" id="b-cuenta" aria-haspopup="menu" aria-label="Tu cuenta"><span class="avatar" id="iniciales"></span><span class="nombre corta" id="quien"></span><i data-ico="abajo"></i></button>
+  <button type="button" class="b saltar" id="b-saltar">Saltar al contenido</button>
+  <header class="barra-movil">
+    <button type="button" class="b solo plano" id="b-menu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="lateral"><i data-ico="menu"></i></button>
+    <a class="marca" href="#inicio" translate="no"><span class="sello"><i data-ico="cubo"></i></span><span>Profesor Inventor</span></a>
   </header>
-  <div class="zona">
-    <nav class="lateral" id="lateral" aria-label="Menú principal"></nav>
-    <aside class="explorador" id="explorador" aria-label="Explorador de carpetas" hidden></aside>
-    <main id="vista" tabindex="-1"></main>
-  </div>
+  <nav class="lateral" id="lateral" aria-label="Menú principal">
+    <a class="marca" href="#inicio" translate="no" aria-label="Profesor Inventor, ir al inicio"><span class="sello"><i data-ico="cubo"></i></span><span>Profesor Inventor<small>Correcciones de Inventor</small></span></a>
+    <button type="button" class="buscador-global" id="b-buscar"><i data-ico="buscar"></i><span>Buscar</span><kbd>Ctrl K</kbd></button>
+    <div class="secciones" id="secciones"></div>
+    <div class="pie-lateral">
+      <a class="estado-pc" id="estado-pc" href="#trabajos"><span class="luz"></span><span class="texto"><b>PC con Inventor</b><small>Comprobando…</small></span><span class="punto" id="punto" hidden></span></a>
+      <div class="yo">
+        <button type="button" class="cuenta" id="b-cuenta" aria-haspopup="menu" aria-expanded="false" aria-label="Tu cuenta"><span class="avatar" id="iniciales"></span><span class="nombre corta" id="quien"></span></button>
+        <button type="button" class="b solo plano" id="b-tema" role="switch" aria-checked="false" aria-label="Modo oscuro"><i data-ico="luna"></i></button>
+      </div>
+    </div>
+  </nav>
+  <main id="vista" tabindex="-1"></main>
 </div>
 
 <aside id="actividad" class="actividad" aria-live="polite" aria-label="Lo que está haciendo el PC" hidden></aside>

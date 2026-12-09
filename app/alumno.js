@@ -214,7 +214,6 @@ function pestanaResumen(e, d) {
   const out = h('<div></div>');
   const cifras = h('<div class="cifras"></div>');
   cifras.append(
-    cifra({ icono: 'estrella', nombre: 'Nota', valor: d.corr?.nota != null ? nota(d.corr.nota) : '—', sub: d.corr?.nota != null ? 'Sobre 10' : (d.corr?.nota_texto || 'Sin nota') }),
     cifra({ icono: 'cubo', nombre: 'Piezas', valor: r.evaluadas, sub: 'Ver todas', alPulsar: ir('') }),
     cifra({ icono: 'check', tono: 'ok', nombre: 'Correctas', valor: r.correctas, sub: 'Ver cuáles', alPulsar: ir('correcta') }),
     cifra({ icono: 'mal', tono: 'mal', nombre: 'Con errores', valor: r.conErrores, sub: 'Ver cuáles', alPulsar: ir('errores') }),
@@ -276,21 +275,23 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   const salto = (t, icono, etiqueta) => t
     ? `<a class="b solo" href="#alumno/${esc(t.id)}/${esc(tab)}" aria-label="${etiqueta}: ${esc(t.codigo)}" title="${esc(t.codigo)}">${ico(icono)}</a>`
     : `<button type="button" class="b solo" disabled aria-label="${etiqueta}">${ico(icono)}</button>`;
+  // A la vista solo lo de cada día (abrir en Inventor y descargar); lo demás, en «Más opciones»
   const mas = botonMas([
+    // solo las subidas desde la web: su .zip está guardado y el PC puede cogerlo otra vez
+    ...(e.ruta_almacen && e.proyecto ? [{ t: 'Volver a corregir', i: 'rotar', fn: () => volverACorregir(e) }] : []),
     { t: 'Ver en el proyecto', i: 'capas', href: '#proyectos/' + e.proyecto_id },
-    ...(d.analisisId ? [{ t: 'Ver el análisis automático', i: 'ajustes', href: '#analisis/' + d.analisisId }] : []),
+    ...(d.analisisId ? [{ t: 'Ver el análisis automático', i: 'barras', href: '#analisis/' + d.analisisId }] : []),
     ...(d.corr ? [{ t: 'Descargar el texto (.md)', i: 'descargar', fn: () => descargar(`CORRECCION_${e.codigo}_${d.corr.fecha || ''}.md`, d.doc) }] : [])
   ]);
-  const entera = h(`<button type="button" class="b">${ico('fuera', 'p')}Abrir entrega</button>`);
+  const entera = h(`<button type="button" class="b">${ico('fuera', 'p')}Abrir en Inventor</button>`);
   entera.onclick = () => abrirEnInventor(e, '', entera);
   const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
   if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
-  // solo las subidas desde la web: su .zip está guardado y el PC puede cogerlo otra vez
-  const otraVez = e.ruta_almacen && e.proyecto ? h(`<button type="button" class="b">${ico('rotar', 'p')}Volver a corregir</button>`) : null;
-  if (otraVez) otraVez.onclick = () => volverACorregir(e);
+  const calif = h(`<span class="calif-grande${d.corr?.nota == null ? ' sin' : ''}" aria-label="${d.corr?.nota != null ? `Nota: ${esc(nota(d.corr.nota))} de 10` : 'Sin nota'}">${d.corr?.nota != null ? esc(nota(d.corr.nota)) + '<small>/10</small>' : 'Sin nota'}</span>`);
   const cab = titulo('usuario', e.codigo, `${e.clase} · ${e.proyecto?.nombre || 'Sin proyecto'}`,
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
-    entera, otraVez, informe, mas);
+    entera, informe, mas);
+  $('.texto', cab).before(calif);
 
   const url = t => `#alumno/${e.id}/${t}`;
   const t = ['resumen', 'piezas', 'correccion', 'historial'].includes(tab) ? tab : 'piezas';

@@ -3,174 +3,209 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://hwiangomjuglmblqvyta.supabase.co wss://hwiangomjuglmblqvyta.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Profesor Inventor corrige piezas y ensamblajes de Autodesk Inventor: dice qué está mal, dónde y cómo se arregla, y pone la nota con tu rúbrica.">
-<meta name="theme-color" content="#07070a">
+<meta name="description" content="Profesor Inventor corrige las entregas de Autodesk Inventor de tus alumnos contra tu plano: qué está mal, dónde y cómo se arregla, y la nota con tu rúbrica.">
+<meta name="theme-color" content="#ECEDEF">
 <title>Profesor Inventor · Corrector de trabajos de Autodesk Inventor</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%23ff6a1a'/%3E%3Cpath d='M8 15.5l5 5 9-10' fill='none' stroke='%23140700' stroke-width='3.4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23121317'/%3E%3Cg transform='translate(6 6)' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6.7a1.7 1.7 0 0 0-.9-1.5l-6-3.4a1.7 1.7 0 0 0-1.7 0l-6 3.4A1.7 1.7 0 0 0 2.5 6.7v6.6a1.7 1.7 0 0 0 .9 1.5l6 3.4a1.7 1.7 0 0 0 1.7 0l6-3.4a1.7 1.7 0 0 0 .9-1.5Z'/%3E%3Cpath d='m2.8 5.8 7.4 4.2 7.4-4.2M10.2 18.5V10'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="app/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root { --acento: rgb(255 107 26); --px: 70%; --py: 50%; --fondo: #07070a; --texto: #f4f2f8; --suave: #a9a7b4; --raya: rgba(255,255,255,.12);
-  --letra: "Segoe UI Variable Display", "Inter", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
-  --rotulo: "Bahnschrift", "Oswald", "Roboto Condensed", var(--letra); color-scheme: dark; }
+@font-face { font-family: "InterVariable"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("app/InterVariable.woff2") format("woff2"); }
+:root {
+  --fondo: #ECEDEF; --panel: #FFFFFF; --panel2: #F4F5F6; --borde: #E3E4E7; --borde-fuerte: #CFD1D6;
+  --texto: #121317; --suave: #6A6E78; --tinta: #121317; --sobre-tinta: #FFFFFF;
+  --grave: #E5484D; --medio: #F08A24; --leve: #E3B008; --bien: #1F9D55;
+  --acento: rgb(18 19 23); --px: 70%; --py: 50%;
+  --salida: cubic-bezier(.23, 1, .32, 1);
+  --borde-pag: clamp(20px, 5vw, 80px);
+  color-scheme: light;
+}
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; background: var(--fondo); }
-body { margin: 0; color: var(--texto); font: 17px/1.55 var(--letra); overflow-x: clip; }
+html { scroll-behavior: smooth; background: var(--fondo); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--texto); font: 17px/1.55 "InterVariable", "Inter", "Segoe UI Variable Text", system-ui, sans-serif; font-optical-sizing: auto; font-feature-settings: "cv11", "ss01"; overflow-x: clip; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; text-wrap: balance; }
 a { color: inherit; }
-:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
 .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.saltar { position: fixed; z-index: 20; left: 12px; top: -80px; padding: 10px 16px; border-radius: 999px; background: var(--tinta); color: var(--sobre-tinta); text-decoration: none; }
+.saltar:focus { top: 12px; }
 
-/* Fondo fijo: brillo, letras gigantes y pieza 3D */
+/* Fondo fijo: sombra bajo la pieza, letras gigantes y pieza 3D */
 .telon, #pieza, #etiquetas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .telon { z-index: -3; background:
-  radial-gradient(26% 9% at var(--px) calc(var(--py) + 33%), color-mix(in srgb, var(--acento) 55%, transparent), transparent 70%),
-  radial-gradient(42% 52% at var(--px) var(--py), color-mix(in srgb, var(--acento) 18%, transparent), transparent 72%),
+  radial-gradient(22% 5% at var(--px) calc(var(--py) + 30%), rgb(18 19 23 / calc(.16 * var(--ver, 1))), transparent 70%),
+  radial-gradient(40% 46% at var(--px) var(--py), #FFFFFF, transparent 72%),
   var(--fondo); }
-#palabra { position: fixed; z-index: -2; left: 0; right: 0; top: 40%; transform: translateY(-52%); text-align: center; pointer-events: none; user-select: none;
-  font: 700 min(23.5vw, 440px)/.82 var(--rotulo); font-stretch: condensed; letter-spacing: -.01em; white-space: nowrap;
-  color: transparent; background: linear-gradient(100deg, rgba(255,255,255,.07) 20%, color-mix(in srgb, var(--acento) 85%, transparent) 92%); -webkit-background-clip: text; background-clip: text; }
+#palabra { position: fixed; z-index: -2; left: 0; right: 0; top: 44%; transform: translateY(-52%); text-align: center; pointer-events: none; user-select: none;
+  font: 800 min(22vw, 420px)/.82 "InterVariable", system-ui, sans-serif; letter-spacing: -.07em; white-space: nowrap; color: rgb(18 19 23 / .045); }
 #pieza { z-index: -1; display: block; }
 .sin3d #pieza { display: none; }
 #etiquetas { z-index: 1; }
 .etiqueta { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s ease; }
 .etiqueta.ver { opacity: 1; }
-.etiqueta::before { content: ""; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 12px var(--acento); }
-.etiqueta::after { content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 56px; background: linear-gradient(var(--acento), transparent); }
-.etiqueta span { position: absolute; left: -2px; bottom: 56px; white-space: nowrap; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--acento) 60%, transparent); border-radius: 6px; background: rgba(8,8,12,.86); font: 600 14px var(--rotulo); letter-spacing: .02em; }
-.etiqueta.mala span { border-color: #ff5a4d; color: #ffd4d0; }
+.etiqueta::before { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--tinta); box-shadow: 0 0 0 4px rgb(255 255 255 / .8); }
+.etiqueta::after { content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 56px; background: var(--tinta); }
+.etiqueta span { position: absolute; left: -2px; bottom: 56px; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: var(--tinta); color: var(--sobre-tinta); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.etiqueta.mala::before, .etiqueta.mala::after, .etiqueta.mala span { background: var(--grave); }
 
 /* Barra */
-.barra { position: fixed; z-index: 5; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 26px; padding: 16px clamp(18px, 4vw, 56px); background: linear-gradient(rgb(7 7 10 / .97) 52%, transparent); }
-.marca { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.marca i { width: 28px; height: 28px; border-radius: 7px; background: var(--acento); display: grid; place-items: center; }
-.barra .enlace { color: var(--suave); text-decoration: none; font-size: 15px; }
-.barra .enlace:hover { color: var(--texto); }
-#avance { position: fixed; z-index: 6; left: 0; top: 0; height: 2px; width: 100%; background: var(--acento); transform: scaleX(0); transform-origin: 0 50%; }
-#pausa { position: fixed; z-index: 5; right: clamp(12px, 2vw, 24px); bottom: 16px; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--raya); background: rgba(10,10,14,.7); color: var(--suave); font: 500 13px var(--letra); cursor: pointer; }
+.barra { position: fixed; z-index: 5; left: 12px; right: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 999px; background: rgb(255 255 255 / .72); border: 1px solid rgb(255 255 255 / .9); box-shadow: 0 8px 30px -14px rgb(18 19 23 / .25); backdrop-filter: blur(16px) saturate(1.4); }
+.marca { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 650; letter-spacing: -.02em; text-decoration: none; white-space: nowrap; }
+.sello { width: 32px; height: 32px; border-radius: 10px; background: var(--tinta); color: var(--sobre-tinta); display: grid; place-items: center; }
+.barra .enlace { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; color: var(--suave); text-decoration: none; font-size: 15px; font-weight: 500; transition: background-color .15s ease, color .15s ease; }
+#avance { position: fixed; z-index: 6; left: 0; top: 0; height: 2px; width: 100%; background: var(--tinta); transform: scaleX(0); transform-origin: 0 50%; }
+#pausa { position: fixed; z-index: 5; right: 16px; bottom: 16px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--borde); background: rgb(255 255 255 / .8); color: var(--suave); font: 500 13px inherit; font-family: inherit; cursor: pointer; backdrop-filter: blur(10px); }
 .sin3d #pausa { display: none; }
 
-.boton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; border: 1px solid transparent; font: 650 15px var(--letra); text-decoration: none; cursor: pointer; transition: transform .12s ease, filter .15s ease; }
-.boton:hover { filter: brightness(1.12); }
-.boton:active { transform: scale(.97); }
-.lleno { background: var(--acento); color: #0b0709; }
-.hueco { border-color: rgba(255,255,255,.24); background: rgba(10,10,14,.45); }
-.barra .boton { min-height: 38px; padding: 0 18px; font-size: 14px; }
-.botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 24px; border-radius: 999px; border: 1px solid transparent; font: 600 15px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; transition: transform .14s var(--salida), box-shadow .2s ease, background-color .15s ease; }
+.boton:active:not(:disabled) { transform: scale(.96); }
+.lleno { background: var(--tinta); color: var(--sobre-tinta); }
+.hueco { border-color: var(--borde-fuerte); background: rgb(255 255 255 / .6); color: var(--texto); }
+.barra .boton { min-height: 40px; padding: 0 18px; font-size: 14px; }
+.botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
 
-/* Escenas */
-#inicio { align-items: flex-end; padding-bottom: 76px; }
-.escena { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 96px clamp(20px, 6vw, 96px) 72px; }
-.escena.larga { min-height: 130vh; }
+/* Escenas: una por pantalla */
+.escena { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 110px var(--borde-pag) 80px; }
+.escena.larga { min-height: 125vh; }
 .texto { width: min(520px, 44vw); }
 .der .texto { margin-left: auto; }
-h1, h2 { font-weight: 800; letter-spacing: -.038em; line-height: 1; }
-h1 { font-size: clamp(42px, 5.6vw, 88px); }
-h2 { font-size: clamp(36px, 4.6vw, 72px); }
-.texto > p { margin-top: 20px; font-size: clamp(17px, 1.35vw, 20px); color: var(--suave); max-width: 46ch; }
-.cifra { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font: 700 clamp(90px, 13vw, 200px)/.9 var(--rotulo); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
-.cifra small { font: 600 clamp(18px, 2vw, 28px) var(--rotulo); color: var(--acento); letter-spacing: .02em; }
-.lista-corta { list-style: none; margin: 28px 0 0; padding: 0; border-top: 1px solid var(--raya); }
-.lista-corta li { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--raya); font-size: 15px; }
-.lista-corta li span { color: var(--suave); text-align: right; }
-.fichas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 0; list-style: none; }
-.fichas li { min-width: 92px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--raya); background: rgba(255,255,255,.04); font: 700 22px var(--rotulo); }
-.fichas li span { display: block; font: 400 13px var(--letra); color: var(--suave); }
+h1, h2 { font-weight: 650; letter-spacing: -.045em; line-height: 1; }
+h1 { font-size: clamp(46px, 6vw, 96px); letter-spacing: -.055em; line-height: .96; }
+h2 { font-size: clamp(36px, 4.4vw, 68px); }
+.texto > p { margin-top: 22px; font-size: clamp(17px, 1.3vw, 19px); color: var(--suave); max-width: 44ch; }
+.dato { margin-top: 18px !important; font-size: 14.5px !important; }
+.cifra { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: clamp(96px, 13vw, 190px); font-weight: 650; line-height: .85; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+.cifra small { font-size: clamp(16px, 1.6vw, 22px); font-weight: 500; letter-spacing: -.01em; color: var(--suave); }
+.lista-corta { list-style: none; margin: 30px 0 0; padding: 6px; border-radius: 22px; background: rgb(255 255 255 / .75); border: 1px solid var(--panel); box-shadow: 0 10px 30px -18px rgb(18 19 23 / .3); backdrop-filter: blur(10px); }
+.lista-corta li { display: flex; justify-content: space-between; gap: 18px; padding: 13px 16px; font-size: 15px; font-weight: 560; border-radius: 16px; }
+.lista-corta li + li { border-top: 1px solid var(--borde); border-radius: 0; }
+.lista-corta li span { color: var(--suave); font-weight: 400; text-align: right; }
+.fichas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+.fichas li { display: flex; align-items: baseline; gap: 8px; padding: 9px 16px; border-radius: 999px; background: var(--tinta); color: var(--sobre-tinta); font-weight: 650; font-size: 15px; }
+.fichas li span { font-weight: 400; font-size: 13px; opacity: .7; }
 
-/* aparición del texto */
-.lista .texto > *, .lista .panel { opacity: 0; transform: translateY(34px); filter: blur(12px); transition: opacity .7s ease, transform .9s cubic-bezier(.16,1,.3,1), filter .7s ease; }
-.lista .vista .texto > *, .lista .vista .panel { opacity: 1; transform: none; filter: none; }
-.lista .vista .texto > :nth-child(2) { transition-delay: .07s; }
-.lista .vista .texto > :nth-child(3) { transition-delay: .14s; }
-.lista .vista .texto > :nth-child(n+4) { transition-delay: .21s; }
-.lista .texto:focus-within > *, .lista .panel:focus-within { opacity: 1; transform: none; filter: none; }
+/* La portada entra una vez */
+@media (prefers-reduced-motion: no-preference) {
+  .lista #inicio .texto > * { animation: entra .8s var(--salida) both; }
+  .lista #inicio .texto > :nth-child(2) { animation-delay: .08s; }
+  .lista #inicio .texto > :nth-child(3) { animation-delay: .16s; }
+  .lista #inicio .texto > :nth-child(4) { animation-delay: .24s; }
+}
+@keyframes entra { from { opacity: 0; transform: translateY(22px); } }
 
-/* Despiece: texto arriba para dejar sitio a la pieza abierta */
-#despiece { align-items: flex-start; padding-top: 108px; }
-#despiece .texto { width: min(640px, 60vw); }
+/* Fallos: el único sitio con color */
+.gravedad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 30px; padding: 6px; border-radius: 22px; background: rgb(255 255 255 / .75); border: 1px solid var(--panel); }
+.gravedad button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border-radius: 16px; border: 0; background: none; color: var(--suave); font: 600 15px inherit; font-family: inherit; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+.gravedad button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.gravedad button[aria-pressed="true"] { background: var(--tinta); color: var(--sobre-tinta); }
+[data-g="grave"] { --c: var(--grave); } [data-g="medio"] { --c: var(--medio); } [data-g="leve"] { --c: var(--leve); }
+#fallos .texto > .ejemplo-fallo { margin-top: 12px; padding: 16px 18px; border-radius: 18px; background: var(--panel); color: var(--texto); font-size: 16px; box-shadow: inset 4px 0 0 var(--c), 0 10px 30px -18px rgb(18 19 23 / .3); }
+.ejemplo-fallo b { display: block; font-size: 13px; color: var(--suave); font-weight: 560; margin-bottom: 2px; }
 
-/* Fallos */
-.gravedad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 28px; }
-.gravedad button { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 14px; border: 1px solid var(--raya); background: rgba(10,10,14,.55); color: var(--texto); font: 650 15px var(--letra); text-align: left; cursor: pointer; }
-.gravedad button::before { content: ""; height: 54px; border-radius: 8px; background: var(--c); }
-.gravedad button[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 10px 30px -12px var(--c); }
-[data-g="grave"] { --c: #ff4136; } [data-g="medio"] { --c: #ff9418; } [data-g="leve"] { --c: #fad22a; }
-#fallos .texto > .ejemplo-fallo { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border-left: 3px solid var(--c); background: rgba(255,255,255,.05); color: var(--texto); font-size: 16px; }
-.ejemplo-fallo b { display: block; font-size: 13px; color: var(--c); }
+/* Tabla de la clase */
+.tabla { margin-top: 26px; padding: 6px 18px; border-radius: 22px; background: rgb(255 255 255 / .8); border: 1px solid var(--panel); box-shadow: 0 10px 30px -18px rgb(18 19 23 / .3); backdrop-filter: blur(10px); }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 11px 4px; text-align: left; border-bottom: 1px solid var(--borde); }
+tbody tr:last-child td { border-bottom: 0; }
+th { color: var(--suave); font-weight: 500; font-size: 13px; }
+td b { display: inline-grid; place-items: center; min-width: 42px; padding: 2px 10px; border-radius: 999px; background: var(--tinta); color: var(--sobre-tinta); font-size: 13px; }
+td .franja { display: flex; gap: 3px; width: 120px; height: 6px; }
+td .franja i { flex: var(--n) 1 0; border-radius: 99px; background: var(--c); }
+.c-grave { --c: var(--grave); } .c-medio { --c: var(--medio); } .c-leve { --c: var(--leve); }
+.nota-pie { margin-top: 12px !important; font-size: 13px !important; }
 
-/* Paneles de la app */
-.panel { border: 1px solid var(--raya); border-radius: 18px; background: rgba(14,14,20,.86); box-shadow: 0 40px 90px -30px rgba(0,0,0,.8); overflow: hidden; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--raya); }
-th { color: var(--suave); font-weight: 500; }
-td b { color: var(--acento); }
-.nota-pie { font-size: 13px !important; }
-.apilada { flex-direction: column; align-items: stretch; justify-content: center; gap: 40px; }
+/* La app: así se ve por dentro */
+.apilada { flex-direction: column; align-items: stretch; justify-content: center; gap: 44px; }
 .apilada .texto { width: min(760px, 100%); margin: 0 auto; text-align: center; }
 .apilada .texto > p { margin-inline: auto; }
-.apilada .panel { width: min(960px, 100%); margin: 0 auto; }
-.ventana { display: grid; grid-template-columns: 200px 1fr; min-height: 330px; }
-.ventana nav { padding: 16px 12px; border-right: 1px solid var(--raya); font-size: 14px; color: var(--suave); }
-.ventana nav span { display: block; padding: 8px 12px; border-radius: 8px; }
-.ventana nav span.activo { background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--texto); }
-.ventana > div { padding: 20px 24px; min-width: 0; }
-.ventana h3 { font-size: 18px; margin-bottom: 14px; }
-.campo { margin-bottom: 12px; font-size: 13px; color: var(--suave); }
-.campo i { display: block; margin-top: 4px; padding: 9px 12px; border: 1px solid var(--raya); border-radius: 8px; color: var(--texto); font-style: normal; font-size: 14px; }
-.falso { display: inline-block; padding: 8px 20px; border-radius: 8px; background: var(--acento); color: #0b0709; font-weight: 650; font-size: 14px; }
-.paginas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--raya); border-top: 1px solid var(--raya); }
-.paginas p { padding: 14px 16px; background: #0e0e14; font-size: 13.5px; color: var(--suave); }
-.paginas b { display: block; color: var(--texto); font-size: 14.5px; }
+.marco { width: min(1080px, 100%); margin: 0 auto; padding: 10px; border-radius: 30px; background: rgb(255 255 255 / .55); border: 1px solid var(--panel); box-shadow: 0 50px 100px -40px rgb(18 19 23 / .45); backdrop-filter: blur(12px); }
+.mq { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px; padding: 10px; border-radius: 22px; background: var(--fondo); font-size: 13px; }
+.mq-lado { display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; border-radius: 18px; background: var(--panel); }
+.mq-lado .marca { margin: 0 0 14px 4px; font-size: 13px; gap: 8px; }
+.mq-lado .sello { width: 26px; height: 26px; border-radius: 8px; }
+.mq-lado span { padding: 9px 12px; border-radius: 999px; color: var(--suave); }
+.mq-lado span.activo { background: var(--tinta); color: var(--sobre-tinta); font-weight: 600; }
+.mq-lado .pc { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); color: var(--texto); font-weight: 560; }
+.mq-lado .pc::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bien); }
+.mq-cuerpo { padding: 12px 8px 8px; min-width: 0; }
+.mq-cuerpo h3 { font-size: 26px; font-weight: 650; letter-spacing: -.045em; margin: 2px 0 14px; }
+.mq-fila { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px; }
+.mq-foco { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 150px; padding: 16px; border-radius: 18px; background: var(--tinta); color: var(--sobre-tinta); }
+.mq-foco small { opacity: .7; }
+.mq-foco b { font-size: 52px; font-weight: 650; letter-spacing: -.06em; line-height: .9; }
+.mq-foco i { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--sobre-tinta); color: var(--tinta); font-style: normal; font-weight: 600; }
+.mq-carta { display: flex; flex-direction: column; justify-content: space-between; padding: 14px; border-radius: 18px; background: var(--panel); color: var(--suave); }
+.mq-carta b { color: var(--texto); font-size: 30px; font-weight: 650; letter-spacing: -.05em; }
+.mq-barras { display: flex; align-items: flex-end; gap: 5px; height: 56px; }
+.mq-barras i { flex: 1; border-radius: 6px; background: var(--tinta); }
+.mq-alumnos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.mq-alumno { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--panel); }
+.mq-alumno div { display: flex; justify-content: space-between; align-items: center; font-weight: 650; }
+.mq-alumno em { font-style: normal; display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 11px; background: var(--tinta); color: var(--sobre-tinta); font-size: 14px; }
+.mq-alumno .franja { display: flex; gap: 3px; height: 6px; }
+.mq-alumno .franja i { flex: var(--n) 1 0; border-radius: 99px; background: var(--c); }
 
-/* Instalar */
-.pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; counter-reset: p; background: none; border: 0; box-shadow: none; }
-.pasos li { counter-increment: p; padding: 24px; border: 1px solid var(--raya); border-radius: 18px; background: rgba(14,14,20,.88); }
-.pasos li::before { content: counter(p); display: block; font: 700 54px/1 var(--rotulo); color: var(--acento); margin-bottom: 14px; }
-.pasos h3 { font-size: 19px; margin-bottom: 8px; }
+/* Empezar: tres pasos y entrar */
+.final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 430px); gap: clamp(24px, 4vw, 64px); align-items: center; width: 100%; }
+.final h2 { margin-bottom: 26px; }
+.pasos { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; counter-reset: p; }
+.pasos li { counter-increment: p; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; padding: 18px 20px; border-radius: 22px; background: rgb(255 255 255 / .8); border: 1px solid var(--panel); backdrop-filter: blur(10px); }
+.pasos li::before { content: counter(p); grid-row: span 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--tinta); color: var(--sobre-tinta); font-weight: 650; }
+.pasos h3 { font-size: 17px; font-weight: 620; letter-spacing: -.02em; }
 .pasos p { font-size: 15px; color: var(--suave); }
-code { font: 13.5px ui-monospace, Consolas, monospace; background: rgba(255,255,255,.09); border-radius: 5px; padding: 1px 6px; overflow-wrap: anywhere; }
-.apilada .botones { justify-content: center; margin-top: 0; }
-
-/* Entrar */
-#entrar .panel { background: #0e0e14; width: min(430px, 100%); margin-left: auto; padding: clamp(24px, 3vw, 38px); overflow: visible; }
-#entrar h2 { font-size: clamp(32px, 3.4vw, 48px); margin-bottom: 10px; }
-#entrar p { color: var(--suave); font-size: 15px; }
-#entrar label { display: block; margin-top: 16px; font-size: 14px; color: var(--suave); }
-#entrar input { width: 100%; margin-top: 6px; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #08080c; color: var(--texto); font: 16px var(--letra); }
-#entrar .boton.lleno { width: 100%; margin-top: 22px; }
+code { font: 13.5px ui-monospace, Consolas, monospace; background: var(--panel2); border-radius: 6px; padding: 1px 6px; overflow-wrap: anywhere; }
+.entrar { padding: clamp(24px, 3vw, 36px); border-radius: 28px; background: var(--tinta); color: var(--sobre-tinta); box-shadow: 0 50px 100px -40px rgb(18 19 23 / .6); }
+.entrar h3 { font-size: 30px; font-weight: 650; letter-spacing: -.045em; margin-bottom: 8px; }
+.entrar p { color: rgb(255 255 255 / .65); font-size: 15px; }
+.entrar label { display: block; margin-top: 16px; font-size: 14px; color: rgb(255 255 255 / .75); }
+.entrar input { width: 100%; margin-top: 6px; min-height: 50px; padding: 0 16px; border-radius: 14px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .06); color: #fff; font: 16px inherit; font-family: inherit; transition: border-color .15s ease, background-color .15s ease; }
+.entrar input:focus-visible { outline: 0; border-color: #fff; background: rgb(255 255 255 / .1); }
+.entrar .boton { width: 100%; margin-top: 22px; background: var(--sobre-tinta); color: var(--tinta); }
+.entrar :focus-visible { outline-color: #fff; }
 .boton:disabled { opacity: .6; cursor: default; }
-#e-entrar { color: #ff9a92 !important; min-height: 1.5em; margin-top: 10px; }
-#entrar .cuenta { margin-top: 8px; font-size: 13.5px; border-top: 1px solid var(--raya); padding-top: 16px; }
-footer { padding: 20px clamp(20px, 6vw, 96px) 70px; border-top: 1px solid var(--raya); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--suave); background: var(--fondo); }
+#e-entrar { color: #FF9A9E !important; min-height: 1.5em; margin-top: 10px; }
+.entrar .cuenta { margin-top: 10px; font-size: 13.5px; border-top: 1px solid rgb(255 255 255 / .12); padding-top: 16px; }
+.entrar .cuenta a, #dentro a { color: #fff; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 22px var(--borde-pag) 80px; border-top: 1px solid var(--borde); font-size: 13.5px; color: var(--suave); background: var(--fondo); }
 footer nav { display: flex; gap: 20px; }
 
+@media (hover: hover) and (pointer: fine) {
+  .barra .enlace:hover { background: var(--panel2); color: var(--texto); }
+  .lleno:hover { box-shadow: 0 10px 24px -10px rgb(18 19 23 / .6); transform: translateY(-1px); }
+  .hueco:hover { background: var(--panel); }
+  .entrar .boton:hover { box-shadow: 0 10px 24px -8px rgb(0 0 0 / .6); }
+  .gravedad button:hover:not([aria-pressed="true"]) { background: var(--panel2); color: var(--texto); }
+  #pausa:hover { color: var(--texto); }
+  footer a:hover { color: var(--texto); }
+}
+
 @media (max-width: 860px) {
-  .barra { gap: 14px; }
   .barra .enlace { display: none; }
-  .escena { align-items: flex-end; padding: 84px 20px 76px; }
+  .escena { align-items: flex-end; padding: 96px 20px 76px; }
   .escena.larga { min-height: 110vh; }
-  .texto, #despiece .texto { width: 100%; }
-  .escena::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 66%; background: linear-gradient(transparent, rgba(7,7,10,.9) 30%, rgba(7,7,10,.9) 85%, transparent); }
-  #despiece { align-items: flex-end; }
-  #palabra { top: 28%; }
-  .apilada { justify-content: flex-end; }
+  .texto { width: 100%; }
+  .escena:not(.apilada)::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 70%; background: linear-gradient(transparent, rgb(236 237 239 / .94) 28%, rgb(236 237 239 / .94) 88%, transparent); }
+  #palabra { top: 30%; }
   .apilada .texto { text-align: left; }
   .apilada .texto > p { margin-inline: 0; }
-  .ventana { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .ventana nav { display: none; }
-  .paginas { grid-template-columns: repeat(2, 1fr); }
-  .pasos { grid-template-columns: minmax(0, 1fr); }
-  .apilada .botones { justify-content: flex-start; }
-  #entrar { flex-direction: column; justify-content: flex-end; }
-  #entrar .panel { margin-inline: auto; }
+  .mq { grid-template-columns: minmax(0, 1fr); }
+  .mq-lado { display: none; }
+  .mq-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mq-foco { grid-column: 1 / -1; }
+  .mq-alumnos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mq-alumno:nth-child(3) { display: none; }
+  .final { grid-template-columns: minmax(0, 1fr); }
+  .botones .boton { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .lista .texto > *, .lista .panel { opacity: 1; transform: none; filter: none; transition: none; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 </style>
 </head>
 <body>
+<a class="saltar" href="#inicio">Saltar al contenido</a>
 <div class="telon"></div>
 <div id="palabra" aria-hidden="true">INVENTOR</div>
 <canvas id="pieza" aria-hidden="true"></canvas>
@@ -183,42 +218,31 @@ footer nav { display: flex; gap: 20px; }
 <div id="avance"></div>
 
 <header class="barra">
-  <a class="marca" href="#inicio"><i><svg width="18" height="18" viewBox="0 0 30 30" fill="none" aria-hidden="true"><path d="M8 15.5l5 5 9-10" stroke="#140700" stroke-width="3.6"/></svg></i>Profesor Inventor</a>
-  <a class="enlace" href="#plano">Qué hace</a>
+  <a class="marca" href="#inicio"><span class="sello"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg></span>Profesor Inventor</a>
+  <a class="enlace" href="#plano">Cómo corrige</a>
   <a class="enlace" href="#app">La app</a>
-  <a class="enlace" href="#instalar">Instalar</a>
-  <a class="boton lleno" href="#entrar" data-sesion>Iniciar sesión</a>
+  <a class="enlace" href="#empezar">Empezar</a>
+  <a class="boton lleno" href="#empezar" data-sesion>Iniciar sesión</a>
 </header>
 <button type="button" id="pausa" aria-pressed="false">Pausar</button>
 
 <main>
   <section class="escena" id="inicio" data-pieza="inicio">
     <div class="texto">
-      <h1>Cada pieza, revisada.</h1>
-      <p>Profesor Inventor corrige las entregas de Autodesk Inventor de tus alumnos: qué está mal, dónde y cómo se arregla.</p>
+      <h1>Cada pieza de Inventor, revisada.</h1>
+      <p>Profesor Inventor corrige las entregas de tus alumnos contra tu plano y te dice qué está mal, dónde y cómo se arregla.</p>
       <div class="botones">
-        <a class="boton lleno" href="#entrar" data-sesion>Iniciar sesión</a>
-        <a class="boton hueco" href="#entrega">Ver todo lo que hace</a>
+        <a class="boton lleno" href="#empezar" data-sesion>Iniciar sesión</a>
+        <a class="boton hueco" href="#plano">Ver cómo corrige</a>
       </div>
-    </div>
-  </section>
-
-  <section class="escena larga der" id="entrega" data-pieza="entrega">
-    <div class="texto">
-      <h2>Dale la entrega. Entera.</h2>
-      <p>De un alumno o de toda la clase. Si el proyecto ya lo has corregido antes, no te vuelve a pedir nada.</p>
-      <ul class="fichas">
-        <li>.ipt<span>una pieza</span></li>
-        <li>.iam<span>un ensamblaje</span></li>
-        <li>.zip<span>o una carpeta</span></li>
-      </ul>
+      <p class="dato">Piezas .ipt, ensamblajes .iam o la carpeta entera en .zip.</p>
     </div>
   </section>
 
   <section class="escena larga" id="plano" data-pieza="plano">
     <div class="texto">
       <h2>La compara con tu plano.</h2>
-      <p>Abre cada pieza con Inventor y la revisa detalle a detalle.</p>
+      <p>Abre cada pieza con Inventor y la revisa detalle a detalle, de un alumno o de toda la clase.</p>
       <ul class="lista-corta">
         <li>Medidas<span>contra las cotas del plano</span></li>
         <li>Bocetos y operaciones<span>cómo está construida</span></li>
@@ -228,24 +252,23 @@ footer nav { display: flex; gap: 20px; }
     </div>
   </section>
 
-  <section class="escena larga" id="despiece" data-pieza="despiece">
+  <section class="escena larga der" id="despiece" data-pieza="despiece">
     <div class="texto">
       <h2>Si falta una pieza, lo ve.</h2>
-      <p>Recorre la lista del plano una por una, tornillos y normalizadas incluidos, y revisa los ensamblajes.</p>
+      <p>Recorre la lista del plano una por una, tornillos y normalizadas incluidos, y revisa cómo está montado el ensamblaje.</p>
     </div>
   </section>
 
   <section class="escena larga" id="fallos" data-pieza="fallos" data-g="grave">
     <div class="texto">
       <h2>Tres colores. Cero dudas.</h2>
-      <p>Cada fallo, explicado muy sencillo. La gravedad la marca tu rúbrica.</p>
+      <p>Cada fallo, explicado muy sencillo. Lo que se repite va al principio y lo que está bien, en una línea.</p>
       <div class="gravedad" role="group" aria-label="Gravedad del fallo">
         <button type="button" data-g="grave" aria-pressed="true">Grave</button>
         <button type="button" data-g="medio" aria-pressed="false">Medio</button>
         <button type="button" data-g="leve" aria-pressed="false">Leve</button>
       </div>
-      <p class="ejemplo-fallo" aria-live="polite"><b>Ejemplo</b><span id="fallo-texto">Un agujero fuera de sitio: el plano pide 40 mm y está a 45.</span></p>
-      <p>Lo que se repite va al principio. Las piezas que están bien, en una línea.</p>
+      <p class="ejemplo-fallo" aria-live="polite"><b>Por ejemplo</b><span id="fallo-texto">Un agujero fuera de sitio: el plano pide 40 mm y está a 45.</span></p>
     </div>
   </section>
 
@@ -253,111 +276,82 @@ footer nav { display: flex; gap: 20px; }
     <div class="texto">
       <div class="cifra"><span data-cuenta="7.5" data-decimales="1">7,5</span><small>de 10</small></div>
       <h2>La nota, con tu rúbrica.</h2>
-      <p>El mismo criterio para todos. Con varios alumnos, te hace la tabla de la clase.</p>
-      <table>
-        <caption class="solo-lector">Ejemplo de tabla de la clase</caption>
-        <thead><tr><th>Alumno</th><th>Nota</th><th>Grave</th><th>Medio</th><th>Leve</th></tr></thead>
-        <tbody>
-          <tr><td>A001</td><td><b>7,5</b></td><td>1</td><td>2</td><td>1</td></tr>
-          <tr><td>A002</td><td><b>9,0</b></td><td>0</td><td>1</td><td>2</td></tr>
-          <tr><td>A003</td><td><b>4,5</b></td><td>3</td><td>2</td><td>0</td></tr>
-        </tbody>
-      </table>
+      <p>El mismo criterio para todos. Lo que corriges se guarda, y el siguiente alumno se corrige igual.</p>
+      <div class="tabla">
+        <table>
+          <caption class="solo-lector">Ejemplo de tabla de la clase</caption>
+          <thead><tr><th>Alumno</th><th>Nota</th><th>Fallos</th></tr></thead>
+          <tbody>
+            <tr><td>A001</td><td><b>7,5</b></td><td><span class="franja" role="img" aria-label="1 grave, 2 medios, 1 leve"><i class="c-grave" style="--n:1"></i><i class="c-medio" style="--n:2"></i><i class="c-leve" style="--n:1"></i></span></td></tr>
+            <tr><td>A002</td><td><b>9,0</b></td><td><span class="franja" role="img" aria-label="1 medio, 2 leves"><i class="c-medio" style="--n:1"></i><i class="c-leve" style="--n:2"></i></span></td></tr>
+            <tr><td>A003</td><td><b>4,5</b></td><td><span class="franja" role="img" aria-label="3 graves, 2 medios"><i class="c-grave" style="--n:3"></i><i class="c-medio" style="--n:2"></i></span></td></tr>
+          </tbody>
+        </table>
+      </div>
       <p class="nota-pie">Alumnos y notas de ejemplo.</p>
-    </div>
-  </section>
-
-  <section class="escena larga" id="aprende" data-pieza="aprende">
-    <div class="texto">
-      <h2>Aprende de cada corrección.</h2>
-      <p>Guarda lo de cada proyecto para que el siguiente alumno salga más rápido y se corrija igual.</p>
-      <ul class="lista-corta">
-        <li>Rúbrica y planos<span>se piden una sola vez</span></li>
-        <li>Errores vistos<span>cuántas veces se repiten</span></li>
-        <li>Tu criterio<span>si no estás de acuerdo, lo apunta</span></li>
-        <li>Historial<span>una fila por alumno</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="escena larga der" id="copias" data-pieza="copias">
-    <div class="texto">
-      <div class="cifra">0</div>
-      <h2>archivos del alumno tocados.</h2>
-      <p>Trabaja siempre sobre copias. Si subes una entrega desde la web, se guarda tal cual en tu cuenta privada. Allí cada alumno es un código: la lista de nombres se queda en tu ordenador.</p>
-      <p class="nota-pie">La nota automática se calcula en tu ordenador, sin enviar nada a ningún servicio de IA.</p>
     </div>
   </section>
 
   <section class="escena apilada" id="app" data-pieza="app">
     <div class="texto">
-      <h2>Sin escribir comandos.</h2>
-      <p>La app se abre en el navegador de tu ordenador. Eliges la entrega y el proyecto, y ella rellena planos y referencia.</p>
+      <h2>Todo en una web. También en el móvil.</h2>
+      <p>Subes la entrega, tu PC con Inventor la corrige y descargas el PDF para el alumno. Cada alumno es un código: los nombres se quedan en tu ordenador.</p>
     </div>
-    <div class="panel">
-      <div class="ventana" aria-label="Vista de ejemplo de la app">
-        <nav><span>Inicio</span><span class="activo">Corregir</span><span>Proyectos</span><span>Correcciones</span><span>Herramientas</span><span>Consola</span><span>Trabajos</span></nav>
-        <div>
-          <h3>Corregir</h3>
-          <p class="campo">Entrega del alumno<i>Entregas\Alumno 07\RODILLO.zip</i></p>
-          <p class="campo">Proyecto<i>RODILLO (ejemplo)</i></p>
-          <p class="campo">Planos<i>PLANOS RODILLO.pdf</i></p>
-          <span class="falso">Corregir</span>
+    <div class="marco" role="img" aria-label="Vista de ejemplo de la app: tres entregas por corregir, nota media 6,7 y las últimas correcciones">
+      <div class="mq" aria-hidden="true">
+        <div class="mq-lado">
+          <span class="marca"><span class="sello"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg></span>Profesor Inventor</span>
+          <span class="activo">Inicio</span><span>Clases</span><span>Proyectos</span><span>Correcciones</span><span>Criterios</span>
+          <span class="pc">PC encendido</span>
+        </div>
+        <div class="mq-cuerpo">
+          <h3>Buenas tardes, Marta</h3>
+          <div class="mq-fila">
+            <div class="mq-foco"><small>Entregas por corregir</small><b>3</b><i>Corregir una entrega</i></div>
+            <div class="mq-carta">Nota media<b>6,7</b></div>
+            <div class="mq-carta">Esta semana<div class="mq-barras"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:90%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:35%"></i></div></div>
+          </div>
+          <div class="mq-alumnos">
+            <div class="mq-alumno"><div>A001<em>7,5</em></div><span class="franja"><i class="c-grave" style="--n:1"></i><i class="c-medio" style="--n:2"></i><i class="c-leve" style="--n:1"></i></span></div>
+            <div class="mq-alumno"><div>A002<em>9</em></div><span class="franja"><i class="c-medio" style="--n:1"></i><i class="c-leve" style="--n:2"></i></span></div>
+            <div class="mq-alumno"><div>A003<em>4,5</em></div><span class="franja"><i class="c-grave" style="--n:3"></i><i class="c-medio" style="--n:2"></i></span></div>
+          </div>
         </div>
       </div>
-      <div class="paginas">
-        <p><b>Proyectos</b>Rúbrica, planos y modelo de referencia.</p>
-        <p><b>Correcciones</b>Todo lo corregido, con sus imágenes.</p>
-        <p><b>Herramientas</b>Cada programa con su formulario.</p>
-        <p><b>Trabajos</b>Lo que está en marcha, en directo.</p>
+    </div>
+  </section>
+
+  <section class="escena" id="empezar" data-pieza="entrar">
+    <div class="final">
+      <div>
+        <h2>Tres pasos y a corregir.</h2>
+        <ol class="pasos">
+          <li><h3>Pide acceso</h3><p>La app no se descarga de internet: te la da su autor, con permiso.</p></li>
+          <li><h3>Instala</h3><p>Clic derecho en <code>INSTALAR.ps1</code> y «Ejecutar con PowerShell». Necesitas Windows con Autodesk Inventor.</p></li>
+          <li><h3>Corrige</h3><p>Crea tu cuenta y sube las entregas. Tu PC con Inventor las corrige solo.</p></li>
+        </ol>
       </div>
-    </div>
-  </section>
-
-  <section class="escena larga der" id="nube" data-pieza="nube">
-    <div class="texto">
-      <h2>Y lo ves desde el móvil.</h2>
-      <p>Con la copia en la nube entras con tu cuenta y miras correcciones, análisis, proyectos y planos, aunque tu ordenador esté apagado.</p>
-      <ul class="lista-corta">
-        <li>Consultar<span>desde cualquier móvil u ordenador</span></li>
-        <li>Analizar piezas nuevas<span>necesita el ordenador con Inventor</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="escena apilada" id="instalar" data-pieza="instalar">
-    <div class="texto">
-      <h2>Tres pasos y a corregir.</h2>
-      <p>Necesitas Windows con Autodesk Inventor.</p>
-    </div>
-    <ol class="panel pasos">
-      <li><h3>Pide acceso</h3><p>La app no se descarga de internet: te la da su autor, con permiso.</p></li>
-      <li><h3>Instala</h3><p>Clic derecho en <code>INSTALAR.ps1</code> y «Ejecutar con PowerShell».</p></li>
-      <li><h3>Corrige</h3><p>Crea tu cuenta aquí y sube los trabajos. Tu PC con Inventor los corrige solo.</p></li>
-    </ol>
-  </section>
-
-  <section class="escena" id="entrar" data-pieza="entrar">
-    <div class="panel">
-      <h2>Inicia sesión.</h2>
-      <p>Entra y pasas directo a tus correcciones.</p>
-      <form id="f-entrar" method="post">
-        <label>Correo<input type="email" name="correo" autocomplete="username" required></label>
-        <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
-        <button class="boton lleno" type="submit" disabled>Entrar</button>
-        <p id="e-entrar" role="alert"></p>
-      </form>
-      <div id="dentro" hidden>
-        <p>Ya has entrado como <b id="quien"></b>.</p>
-        <div class="botones"><a class="boton lleno" href="app/">Abrir la app</a></div>
+      <div class="entrar" id="entrar">
+        <h3>Inicia sesión</h3>
+        <p>Entras y pasas directo a tus correcciones.</p>
+        <form id="f-entrar" method="post">
+          <label>Correo<input type="email" name="correo" autocomplete="username" spellcheck="false" required></label>
+          <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
+          <button class="boton" type="submit" disabled>Entrar</button>
+          <p id="e-entrar" role="alert"></p>
+        </form>
+        <div id="dentro" hidden>
+          <p>Ya has entrado como <b id="quien"></b>.</p>
+          <div class="botones"><a class="boton" href="app/" style="width:100%;margin-top:0">Abrir la app</a></div>
+        </div>
+        <p class="cuenta">¿Sin cuenta? <a href="app/">Créala en la app</a> en un minuto.</p>
       </div>
-      <p class="cuenta">¿Sin cuenta? <a href="app/">Créala en la app</a> en un minuto.</p>
     </div>
   </section>
 </main>
 
 <footer>
-  <span>© 2026 Palau · Profesor Inventor. Todos los derechos reservados. Proyecto no afiliado a Autodesk ni a Anthropic.</span>
+  <span>© 2026 Palau · Profesor Inventor. Proyecto no afiliado a Autodesk ni a Anthropic.</span>
   <nav><a href="app/">Mis correcciones</a></nav>
 </footer>
 

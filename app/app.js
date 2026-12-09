@@ -1,4 +1,4 @@
-// Web «Mis correcciones»: marco (barra, menús, explorador, buscador), navegación y sesión.
+// Web «Mis correcciones»: marco (menú lateral, buscador), navegación y sesión.
 // Lee de Supabase con la sesión del profesor; no necesita que el PC con Inventor esté encendido.
 'use strict';
 let YO = { nombre: 'profesor', correo: '' };
@@ -9,62 +9,28 @@ function ponerTema(oscuro) {
   document.documentElement.dataset.tema = oscuro ? 'oscuro' : '';
   try { localStorage.setItem('pi_tema', oscuro ? 'oscuro' : 'claro'); } catch { /* sin almacenamiento */ }
   $('#b-tema').setAttribute('aria-checked', oscuro);
-  $('meta[name=theme-color]').content = oscuro ? '#111A2B' : '#FFFFFF';
+  $('#b-tema').innerHTML = ico(oscuro ? 'sol' : 'luna');
+  $('meta[name=theme-color]').content = oscuro ? '#0A0C11' : '#ECEDEF';
 }
 
-/* ---------------- Menús y explorador ---------------- */
-const LATERAL = [['inicio', 'Inicio', 'inicio'], ['clases', 'Clases', 'carpeta'], ['proyectos', 'Proyectos', 'capas'], ['correcciones', 'Correcciones', 'ok'], ['aprendizajes', 'Criterios', 'libro'], '-', ['ajustes', 'Ajustes', 'ajustes']];
-const ARRIBA = [['explorador', 'Explorador', 'carpeta'], ['correcciones', 'Correcciones', 'ok'], ['aprendizajes', 'Criterios', 'libro']];
+/* ---------------- Menú lateral ---------------- */
+// Un solo menú, siempre igual: lo que hay en cada pantalla se ve dentro de ella, no en barras alrededor
+const LATERAL = [['inicio', 'Inicio', 'inicio'], ['clases', 'Clases', 'birrete'], ['proyectos', 'Proyectos', 'capas'], ['correcciones', 'Correcciones', 'ok'], ['aprendizajes', 'Criterios', 'libro'], '-', ['ajustes', 'Ajustes', 'ajustes']];
+const seccionDe = pagina => ({ alumno: 'proyectos', explorador: 'proyectos', analisis: 'ajustes', trabajos: 'ajustes', recursos: 'proyectos' })[pagina] || pagina;
 
-// Qué se ve alrededor de cada pantalla, como en el diseño
-function marcoDe(pagina, id) {
-  if (pagina === 'alumno' || pagina === 'explorador' || (pagina === 'correcciones' && id)) return { arriba: true, explorador: 'Explorador' };
-  if (pagina === 'proyectos' && id) return { arriba: true, lateral: true, explorador: 'Explorador de proyectos' };
-  return { lateral: true };
-}
-const seccionDe = pagina => ({ alumno: 'explorador', analisis: 'ajustes', trabajos: 'ajustes', recursos: 'proyectos' })[pagina] || pagina;
-
-function pintarMenus(pagina, marco) {
+function pintarMenus(pagina) {
   const aqui = seccionDe(pagina);
-  const actual = k => k === aqui ? ' aria-current="page"' : '';
-  const lateral = $('#lateral'), plegado = guardado.leer('pi_lateral', false);
-  lateral.hidden = !marco.lateral;
-  lateral.classList.toggle('plegado', plegado);
-  lateral.innerHTML = LATERAL.map(x => x === '-' ? '<hr>' : `<a href="#${x[0]}" title="${x[1]}"${actual(x[0])}>${ico(x[2])}<span>${x[1]}</span></a>`).join('')
-    + `<button type="button" class="plegar" aria-expanded="${!plegado}" aria-label="${plegado ? 'Abrir' : 'Plegar'} el menú">${ico(plegado ? 'desplegar' : 'plegar')}<span>Plegar menú</span></button>`;
-  $('.plegar', lateral).onclick = () => { guardado.poner('pi_lateral', !plegado); pintarMenus(pagina, marco); };
-  const arriba = $('#arriba');
-  arriba.hidden = !marco.arriba;
-  arriba.innerHTML = ARRIBA.map(([k, t, i]) => k ? `<a href="#${k}" title="${t}"${actual(k)}>${ico(i)}<span>${t}</span></a>` : pronto(`${ico(i)}<span>${t}</span>`, '')).join('');
+  $('#secciones').innerHTML = LATERAL.map(x => x === '-' ? '<hr>' : `<a href="#${x[0]}"${x[0] === aqui ? ' aria-current="page"' : ''}>${ico(x[2])}<span>${x[1]}</span></a>`).join('');
 }
+function cerrarCajon() { $('#app').classList.remove('cajon'); $('#b-menu').setAttribute('aria-expanded', 'false'); }
 
-async function pintarExplorador(pagina, id, marco, mio) {
-  const caja = $('#explorador');
-  caja.hidden = !marco.explorador;
-  $('#app').classList.toggle('con-lateral', !!marco.lateral);
-  if (!marco.explorador) { caja.innerHTML = ''; return; }
-  const B = await base();
-  if (mio !== turno) return;
-  const plegado = guardado.leer('pi_explorador', false);
-  const scroll = caja.scrollTop;
-  const entrega = pagina === 'alumno' ? id : pagina === 'correcciones' ? B.correcciones.find(c => c.id === id)?.entrega?.id : null;
-  caja.classList.toggle('plegado', plegado);
-  caja.innerHTML = `<div class="explorador-cab"><h2>${ico('carpeta', 'g')}${esc(marco.explorador)}</h2>
-    <button type="button" class="b solo chico suave plegar-explorador" aria-expanded="${!plegado}" aria-label="${plegado ? 'Abrir' : 'Plegar'} el explorador">${ico(plegado ? 'desplegar' : 'plegar', 'p')}</button></div>`;
-  $('.plegar-explorador', caja).onclick = () => { guardado.poner('pi_explorador', !plegado); pintarExplorador(pagina, id, marco, turno); };
-  caja.append(arbol(B, { alumno: entrega, proyecto: pagina === 'proyectos' ? id : null }));
-  if (marco.explorador === 'Explorador de proyectos') {
-    const fechaDe = p => Math.max(0, ...B.entregas.filter(e => e.proyecto_id === p.id).map(e => Date.parse(e.creado || e.recibida) || 0));
-    const recientes = [...B.proyectos].sort((a, b) => fechaDe(b) - fechaDe(a)).slice(0, 3);
-    caja.append(h('<hr>'), h(`<div class="recientes"><div class="explorador-cab"><h2>${ico('reloj', 'g')}Proyectos recientes</h2></div>${recientes.map(p => {
-      const clases = [...new Set(B.trabajos.filter(t => t.proyecto_id === p.id).map(t => t.clase))];
-      return `<a href="#proyectos/${esc(p.id)}">${ico('cubo')}<span>${esc(p.nombre)}<small>${esc(clases.join(', ') || 'Sin entregas')}</small></span></a>`;
-    }).join('')}</div>`));
-  } else {
-    caja.append(h('<hr>'), h(`<ul class="arbol">
-      <li><div class="nodo"><span class="hueco"></span><a href="#recursos">${ico('capas')}<span>Recursos</span></a></div></li></ul>`));
-  }
-  caja.scrollTop = scroll;
+// El PC con Inventor, abajo del menú: encendido o apagado, y si hay algo nuevo en sus trabajos
+async function pintarEstadoPC() {
+  const pc = await estadoPC();
+  const caja = $('#estado-pc');
+  caja.classList.toggle('vivo', pc.vivo);
+  $('small', caja).textContent = pc.vivo ? 'Encendido' : pc.ultimo ? 'Apagado · ' + cuando(pc.ultimo) : 'Sin conectar';
+  caja.setAttribute('aria-label', `PC con Inventor: ${pc.vivo ? 'encendido' : 'apagado'}. Ver sus trabajos`);
 }
 
 /* ---------------- Navegación ---------------- */
@@ -77,21 +43,19 @@ const ruta = () => {
 async function pintar(enSitio = false) {
   const { pagina, resto } = ruta();
   const v = $('#vista'), mio = ++turno;
-  const marco = marcoDe(pagina, resto[0]);
   cerrarMenu();
   const arriba = v.scrollTop;
   if (!enSitio) {
-    $('#app').classList.remove('cajon');
-    pintarMenus(pagina, marco);
-    v.replaceChildren(vacio('Cargando…'));
+    cerrarCajon();
+    pintarMenus(pagina);
+    v.replaceChildren(h('<div class="cargando" role="status"><span class="sr">Cargando…</span><i></i><i></i><i></i></div>'));
     v.scrollTop = 0;
   }
   try {
-    const partes = pintarExplorador(pagina, resto[0], marco, mio);
     const nodos = await VISTAS[pagina](resto);
-    await partes;
     if (mio !== turno) return;
     v.replaceChildren(...nodos);
+    v.dataset.pagina = pagina;
     if (enSitio) v.scrollTop = arriba;
     const h1 = $('h1', v)?.textContent;
     document.title = `${h1 && pagina !== 'inicio' ? h1 + ' · ' : ''}Profesor Inventor`;
@@ -175,19 +139,14 @@ async function corregirEntrega() {
   dialogo('Corregir una entrega', f);
 }
 
-async function verAvisos(boton) {
-  const l = await pedir(db.from('trabajos').select('id, titulo, script, estado, creado').order('creado', { ascending: false }).limit(5));
-  $('#punto').hidden = true;
-  if (l[0]) guardado.poner('pi_visto', l[0].creado);
-  menu(boton, [{ cab: 'Actividad del PC' },
-    ...(l.length ? l.map(t => ({ t: t.titulo || t.script, sub: `${ESTADO_TRABAJO[t.estado]?.[0] || t.estado} · ${cuando(t.creado)}`, i: ESTADO_TRABAJO[t.estado]?.[2] || 'info', href: '#trabajos' })) : [{ t: 'No hay trabajos todavía', apagado: true }]),
-    '-', { t: 'Ver todos los trabajos', i: 'derecha', href: '#trabajos' }]);
-}
+// El punto del PC se apaga al mirar sus trabajos
 async function revisarAvisos() {
   try {
     const l = await pedir(db.from('trabajos').select('creado').order('creado', { ascending: false }).limit(1));
+    if (l[0] && ruta().pagina === 'trabajos') guardado.poner('pi_visto', l[0].creado);
     $('#punto').hidden = !l[0] || guardado.leer('pi_visto', '') >= l[0].creado;
   } catch { /* se reintenta en el siguiente repaso */ }
+  pintarEstadoPC().catch(() => {});
 }
 
 /* ---------------- Sesión ---------------- */
@@ -212,7 +171,7 @@ async function empezar(sesion) {
   const trozos = YO.nombre.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
   $('#iniciales').textContent = ((trozos[0]?.[0] || 'P') + (trozos[1]?.[0] || trozos[0]?.[1] || '')).toUpperCase();
 
-  window.addEventListener('hashchange', () => pintar());
+  window.addEventListener('hashchange', () => { pintar(); if (ruta().pagina === 'trabajos') revisarAvisos(); });
   let aplazado;
   db.channel('trabajos').on('postgres_changes', { event: '*', schema: 'public', table: 'trabajos' }, () => {
     clearTimeout(aplazado); aplazado = setTimeout(() => { revisarAvisos(); refrescarActividad().catch(() => {}); if (enMarcha()) { _leido = 0; pintar(true); } }, 500);
@@ -224,18 +183,16 @@ async function empezar(sesion) {
 }
 
 $$('[data-ico]').forEach(el => { el.outerHTML = ico(el.dataset.ico); });
-$('#b-tema').setAttribute('aria-checked', temaOscuro());
+ponerTema(temaOscuro());
 $('#b-tema').onclick = () => { ponerTema(!temaOscuro()); const c = ruta().pagina === 'ajustes' && $('#vista .casilla input'); if (c) c.checked = temaOscuro(); };
-$('meta[name=theme-color]').content = temaOscuro() ? '#111A2B' : '#FFFFFF';
 $('#b-saltar').onclick = () => $('#vista').focus();
 $('#b-buscar').onclick = abrirBuscador;
-$('#b-avisos').onclick = e => verAvisos(e.currentTarget).catch(x => alert(x.message));
-$('#b-cuenta').onclick = e => menu(e.currentTarget, [{ cab: YO.correo }, { t: 'Ajustes', i: 'ajustes', href: '#ajustes' }, { t: 'Análisis automático', i: 'ajustes', href: '#analisis' }, { t: 'Trabajos del PC', i: 'reloj', href: '#trabajos' }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }, ...(PC ? [{ t: 'Herramientas del PC', i: 'ajustes', fn: () => { location.href = '/'; } }] : []), '-', { t: 'Cerrar sesión', i: 'salir', fn: cerrarSesion }]);
-$('#b-menu').onclick = () => $('#app').classList.toggle('cajon');
-$('#vista').addEventListener('pointerdown', () => $('#app').classList.remove('cajon'));
+$('#b-cuenta').onclick = e => menu(e.currentTarget, [{ cab: YO.correo }, { t: 'Ajustes', i: 'ajustes', href: '#ajustes' }, { t: 'Análisis automático', i: 'barras', href: '#analisis' }, { t: 'Trabajos del PC', i: 'reloj', href: '#trabajos' }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }, ...(PC ? [{ t: 'Herramientas del PC', i: 'ajustes', fn: () => { location.href = '/'; } }] : []), '-', { t: 'Cerrar sesión', i: 'salir', fn: cerrarSesion }]);
+$('#b-menu').onclick = () => { const si = $('#app').classList.toggle('cajon'); $('#b-menu').setAttribute('aria-expanded', si); if (si) $('#secciones a')?.focus(); };
+$('#vista').addEventListener('pointerdown', cerrarCajon);
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !$('#app').hidden) { e.preventDefault(); abrirBuscador(); }
-  else if (e.key === 'Escape') $('#app').classList.remove('cajon');
+  else if (e.key === 'Escape') cerrarCajon();
 });
 $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
@@ -243,10 +200,10 @@ $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d)
 // Cada cuenta solo ve sus propios datos (lo asegura la base de datos, no esta página).
 let modo = 'entrar';
 const MODOS = {
-  entrar: { texto: 'Entra para ver tus correcciones.', boton: 'Entrar', pie: '¿No tienes cuenta?', enlace: 'Crear una cuenta' },
-  alta: { texto: 'Crea tu cuenta. Tus datos solo los ves tú.', boton: 'Crear cuenta', pie: '¿Ya tienes cuenta?', enlace: 'Entrar' },
-  olvido: { texto: 'Escribe tu correo y te enviamos un enlace para poner una contraseña nueva.', boton: 'Enviar enlace', pie: '¿Te acuerdas?', enlace: 'Entrar' },
-  nueva: { texto: 'Pon tu contraseña nueva.', boton: 'Guardar contraseña', pie: '¿No quieres cambiarla?', enlace: 'Salir' }
+  entrar: { titulo: 'Hola de nuevo', texto: 'Entra para ver tus correcciones.', boton: 'Entrar', pie: '¿No tienes cuenta?', enlace: 'Crear una cuenta' },
+  alta: { titulo: 'Crea tu cuenta', texto: 'Tus datos solo los ves tú.', boton: 'Crear cuenta', pie: '¿Ya tienes cuenta?', enlace: 'Entrar' },
+  olvido: { titulo: 'Recupera el acceso', texto: 'Escribe tu correo y te enviamos un enlace para poner una contraseña nueva.', boton: 'Enviar enlace', pie: '¿Te acuerdas?', enlace: 'Entrar' },
+  nueva: { titulo: 'Contraseña nueva', texto: 'Pon tu contraseña nueva.', boton: 'Guardar contraseña', pie: '¿No quieres cambiarla?', enlace: 'Salir' }
 };
 function modoEntrar(nuevo) {
   modo = nuevo;
@@ -257,6 +214,7 @@ function modoEntrar(nuevo) {
   $('#solo-alta').hidden = !alta; f.acepto.required = alta;
   $('#p-olvido').hidden = modo !== 'entrar';
   f.clave.autocomplete = repite ? 'new-password' : 'current-password';
+  $('#h-entrar').textContent = MODOS[modo].titulo;
   $('#t-entrar').textContent = MODOS[modo].texto;
   $('#b-entrar').textContent = MODOS[modo].boton;
   $('#t-modo').textContent = MODOS[modo].pie;
