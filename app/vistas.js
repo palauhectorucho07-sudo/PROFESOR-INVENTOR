@@ -456,7 +456,7 @@ VISTAS.ajustes = async () => {
 VISTAS.analisis = async ([id]) => {
   const B = await base();
   if (!id) {
-    const l = await pedir(db.from('analisis').select('id, fecha, entrega_id, analisis_piezas(count), analisis_ensamblajes(count)').order('fecha', { ascending: false }));
+    const l = await pedirTodo(() => db.from('analisis').select('id, fecha, entrega_id, analisis_piezas(count), analisis_ensamblajes(count)').order('fecha', { ascending: false }).order('id'));
     return [cabeceraPagina('ajustes', 'Análisis', 'Lo que Inventor sacó de cada entrega.'), listado({
       nombre: 'Análisis', filas: l, pista: 'Buscar alumno, proyecto o entrega…',
       texto: a => { const e = B.E.get(a.entrega_id); return `${e?.codigo} ${e?.proyecto?.nombre} ${e?.nombre_archivo}`; },
@@ -470,11 +470,13 @@ VISTAS.analisis = async ([id]) => {
       alPulsar: a => { location.hash = '#analisis/' + a.id; }, nadaTxt: 'Todavía no hay análisis.'
     })];
   }
-  const [a, piezas, ens] = await Promise.all([
-    pedir(db.from('analisis').select('fecha, patrones, entrega_id').eq('id', id).single()),
+  const [[a], piezas, ens] = await Promise.all([
+    pedir(db.from('analisis').select('fecha, patrones, entrega_id').eq('id', id).limit(1)),
     pedir(db.from('analisis_piezas').select('archivo, part_number, material, volumen_cm3, n_operaciones, nota_preliminar, avisos, arbol, geometria').eq('analisis_id', id).order('archivo')),
     pedir(db.from('analisis_ensamblajes').select('archivo, n_ocurrencias, n_restricciones, n_uniones, informe').eq('analisis_id', id).order('archivo'))
   ]);
+  // un enlace viejo a algo que ya se ha borrado: se dice en palabras normales
+  if (!a) return [h('<p class="vacio">Ese análisis ya no existe. <a href="#analisis">Ver todos</a></p>')];
   const e = B.E.get(a.entrega_id);
   const out = [migas([['Análisis', '#analisis', 'ajustes'], [e?.codigo || 'Entrega', null, 'archivo']]),
     cabeceraPagina('ajustes', `${e?.proyecto?.nombre || 'Análisis'} · ${e?.codigo || 'sin alumno'}`, `${e?.nombre_archivo || ''} · ${fecha(a.fecha)}`,

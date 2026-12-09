@@ -20,6 +20,15 @@ function cuando(f) {
 }
 const nota = n => n == null ? '—' : String(n).replace('.', ',');
 async function pedir(consulta) { const { data, error } = await consulta; if (error) throw new Error(error.message); return data; }
+// Supabase devuelve como mucho 1000 filas de una vez: las listas largas se piden por tandas (si no, faltarían sin avisar)
+async function pedirTodo(consulta) {
+  const filas = [];
+  for (let desde = 0; ; desde += 1000) {
+    const tanda = await pedir(consulta().range(desde, desde + 999));
+    filas.push(...tanda);
+    if (tanda.length < 1000) return filas;
+  }
+}
 
 /* ---------------- Iconos (trazos basados en Lucide, licencia ISC) ---------------- */
 const ICONOS = {
@@ -108,11 +117,11 @@ let _base = null, _leido = 0;
 async function base(forzar) {
   if (!forzar && _base && Date.now() - _leido < 30000) return _base;
   const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
-    pedir(db.from('grupos').select('id, nombre, curso').order('nombre')),
-    pedir(db.from('alumnos').select('id, codigo, grupo_id').order('codigo')),
-    pedir(db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre')),
-    pedir(db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, ruta_almacen, recibida, creado').order('creado', { ascending: false })),
-    pedir(db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }))
+    pedirTodo(() => db.from('grupos').select('id, nombre, curso').order('nombre').order('id')),
+    pedirTodo(() => db.from('alumnos').select('id, codigo, grupo_id').order('codigo').order('id')),
+    pedirTodo(() => db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre').order('id')),
+    pedirTodo(() => db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, ruta_almacen, recibida, creado').order('creado', { ascending: false }).order('id')),
+    pedirTodo(() => db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }).order('id'))
   ]);
   const por = l => new Map(l.map(x => [x.id, x]));
   const G = por(grupos), A = por(alumnos), P = por(proyectos), E = por(entregas);
@@ -211,8 +220,12 @@ function cruzar(piezas, doc, hayCorreccion) {
   });
   // El nombre de archivo completo («Eje.ipt») vale aunque sea muy corto
   const archivo = (f, texto) => /\.(ipt|iam)$/i.test(f.nombre) && new RegExp(`(^|[^\\p{L}\\p{N}_])${f.nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'iu').test(texto);
-  const nombra = (f, texto) => archivo(f, texto) || f.cods.some(c => codigos(texto).includes(c)) || (f.base.length >= 4 && norm(texto).includes(f.base));
+  // El nombre exacto («Eje», o «Eje» dentro de la lista «Eje, Tapa») vale también si es muy corto
+  const exacto = (f, texto) => !!f.base && norm(String(texto).replace(/\.(ipt|iam)$/i, '')) === f.base;
+  const nombra = (f, texto) => archivo(f, texto) || String(texto).split(/,\s+/).some(x => exacto(f, x)) || f.cods.some(c => codigos(texto).includes(c)) || (f.base.length >= 4 && norm(texto).includes(f.base));
   const casa = texto => {
+    const iguales = filas.filter(f => exacto(f, texto));
+    if (iguales.length) return iguales;
     const porArchivo = filas.filter(f => archivo(f, texto));
     if (porArchivo.length) return porArchivo;
     const porCodigo = filas.filter(f => f.cods.some(c => codigos(texto).includes(c)));
@@ -223,7 +236,7 @@ function cruzar(piezas, doc, hayCorreccion) {
   };
   const sueltas = [], general = [];
   for (const g of d.grupos) {
-    if (/faltan/i.test(g.nombre)) { g.items.forEach(i => sueltas.push({ nombre: i.titulo, ausente: true, errores: [i] })); continue; }
+    if (/faltan/i.test(g.nombre)) { g.items.forEach(i => sueltas.push({ nombre: i.titulo.replace(/^falta la pieza\s+/i, ''), ausente: true, errores: [i] })); continue; }   // la columna Estado ya dice «Pieza ausente»
     if (!g.items.length) { if (g.bien.length) casa(g.nombre).forEach(f => { f.bien = true; }); continue; }   // «**Pieza** — 🟢»
     const suyas = /repiten|global|patrones/i.test(g.nombre) ? [] : casa(g.nombre);
     if (suyas.length) suyas.forEach(f => f.errores.push(...g.items));

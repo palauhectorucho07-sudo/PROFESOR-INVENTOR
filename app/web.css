@@ -27,7 +27,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 14px/1.5 "InterVariable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; background: var(--fondo); color: var(--texto); -webkit-font-smoothing: antialiased; }
-h1, h2, h3, h4 { margin: 0; letter-spacing: -.015em; line-height: 1.25; text-wrap: balance; }
+h1, h2, h3, h4 { margin: 0; letter-spacing: -.015em; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
 h1 { font-size: 22px; font-weight: 650; }
 h2 { font-size: 18px; } h3 { font-size: 15px; font-weight: 650; }
 p { margin: 0; }
@@ -138,7 +138,7 @@ main#vista { flex: 1; min-width: 0; overflow: auto; padding: 22px 24px 40px; out
 
 /* ---------------- Cabeceras de página ---------------- */
 .migas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 14px; color: var(--suave); }
-.migas a, .migas b { display: inline-flex; align-items: center; gap: 7px; color: var(--suave); font-weight: 500; }
+.migas a, .migas b { display: inline-flex; align-items: center; gap: 7px; color: var(--suave); font-weight: 500; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .migas b { color: var(--texto); font-weight: 650; }
 .titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 16px; }
 .titulo > .texto { min-width: 0; flex: 1 1 300px; }
@@ -201,7 +201,7 @@ main#vista { flex: 1; min-width: 0; overflow: auto; padding: 22px 24px 40px; out
 .gravedad.Baja::before { background: #EAB308; }
 
 /* ---------------- Tablas ---------------- */
-.tabla-caja { overflow-x: auto; margin: 0 -16px; }
+.tabla-caja { position: relative; overflow-x: auto; margin: 0 -16px; }   /* relative: si no, el texto oculto de las celdas ensancha toda la página */
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
 th { font-weight: 600; font-size: 13px; white-space: nowrap; }

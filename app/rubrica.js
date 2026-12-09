@@ -69,7 +69,7 @@ window.Rubrica = (() => {
   const PISTAS = [
     ['ensamblaje', /ensambl|montaje|conjunto/i],
     ['bocetos', /boceto|croquis|sketch|restringid|acotaci[oó]n/i],
-    ['datos', /iprop|propiedad|material|descripci[oó]n|n[uú]mero de pieza|part ?number|designaci[oó]n/i],
+    ['datos', /^\s*datos\b|datos de (la|las) piezas?|iprop|propiedad|material|descripci[oó]n|n[uú]mero de pieza|part ?number|designaci[oó]n/i],
     ['pasos', /operaci[oó]n|operaciones|[aá]rbol|proceso|pasos|estrategia|metodolog/i],
     ['medidas', /medida|dimensi[oó]|geometr|forma|plano|cota|modelad|pieza/i]
   ];
@@ -89,12 +89,16 @@ window.Rubrica = (() => {
     for (const celdas of lista) {
       const limpias = celdas.map(c => String(c).replace(/\*\*|`|^\s*(?:[-*•#]+|\d+[.)])\s+/g, '').trim()).filter(Boolean);
       const linea = limpias.join(' | ');
-      if (!linea || /^\s*(total|nota\b|suma|puntuaci[oó]n (total|m[aá]xima))/i.test(linea)) continue;
+      // totales y títulos («Rúbrica de la pieza (10 puntos)») no son un apartado: contarlos doblaría los puntos
+      if (!linea || /^\s*(total|nota\b|suma|puntuaci[oó]n (total|m[aá]xima)|r[uú]brica\b)/i.test(linea)) continue;
+      if (limpias.length === 1 && /^\s*(pr[aá]ctica|actividad|examen)\b/i.test(linea) && !/boceto|ensambl|iprop|operaci|medida/i.test(linea)) continue;
       const n = puntosDe(linea, limpias);
       if (n === null || !(n > 0 && n <= 100)) continue;
       const buscar = s => A_MANO.test(s) ? 'mano' : PISTAS.find(([, re]) => re.test(s))?.[0];
       const clave = buscar(limpias[0]) || buscar(linea);   // manda el título de la fila
-      if (!clave || clave === 'mano') { aMano.push(linea); continue; }
+      // una penalización («resta 2 puntos», «-1») no es lo que vale un apartado
+      const penaliza = /\b(resta[nr]?|penaliza\w*|descuenta\w*)\b|(^|[\s(:|])[-−]\d/i.test(linea);
+      if (!clave || clave === 'mano' || penaliza) { aMano.push(linea); continue; }
       puntos[clave] = Math.round((puntos[clave] + n) * 100) / 100;
       leidas.push({ linea, clave, n });
     }
@@ -115,7 +119,7 @@ function panelPuntos(p, archivos) {
     <div class="herramientas"><button type="button" class="b p">${ico('subir', 'p')}Subir mi rúbrica</button><input type="file" accept=".docx,.xlsx,.txt,.md,.csv,.pdf,.doc,.xls" hidden></div>
     <div class="lectura" role="status" aria-live="polite"></div>
     <form class="renombrar">
-      ${APARTADOS_NOTA.map(([k, nombre, que]) => `<label>${esc(nombre)} <span class="suave">${esc(que)}</span><input type="number" name="${k}" min="0" max="100" step="0.05" inputmode="decimal" value="${guardados ? Number(guardados[k]) : 0}" required></label>`).join('')}
+      ${APARTADOS_NOTA.map(([k, nombre, que]) => `<label>${esc(nombre)} <span class="suave">${esc(que)}</span><input type="number" name="${k}" min="0" max="100" step="any" inputmode="decimal" value="${guardados ? Number(guardados[k]) : 0}" required></label>`).join('')}
       <p><b class="total"></b></p>
       <p class="error" role="alert" hidden></p>
       <div class="herramientas"><button type="submit" class="b p">Guardar los puntos</button>${guardados ? '<button type="button" class="b quitar">Dejar de usarlos</button>' : ''}</div>

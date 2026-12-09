@@ -58,6 +58,8 @@ window.Informe = (() => {
       if (texto) sec.bloques.push({ tipo: 'texto', texto });
     }
     d.secciones = d.secciones.filter(s => s.bloques.some(b => b.tipo !== 'pieza'));
+    // Recados para la profesora que van en la línea de la nota (también en correcciones antiguas): no son para el alumno
+    d.porque = d.porque.replace(/;\s*solo por la forma de trabajar.*$/i, '').replace(/\s*\(comprueba[^)]*\)/gi, '');
     return d;
   }
 
@@ -278,8 +280,9 @@ async function descargarTodas(proyecto, entregas, boton) {
       try {
         const r = informeDe(B, e, e.corr, docs.find(x => x.id === e.corr.id)?.documento_md);
         let nombre = r.nombre;
-        for (let k = 2; usados.has(nombre); k++) nombre = `${r.nombre} (${k})`;
-        usados.add(nombre);
+        // Windows no distingue mayúsculas: «A1» y «a1» se pisarían al descomprimir
+        for (let k = 2; usados.has(nombre.toLowerCase()); k++) nombre = `${r.nombre} (${k})`;
+        usados.add(nombre.toLowerCase());
         archivos.push({ nombre: nombre + '.pdf', datos: r.datos });
         if (r.quitados) revisar.push(r.codigo);
       } catch { sinPdf.push(e.codigo); }

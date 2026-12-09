@@ -39,6 +39,7 @@ window.Correccion = (() => {
         if (m[1].length === 2) {
           h2 = t; h3 = '';
           seccion = /qu[eé] tiene que hacer/i.test(t) ? 'tareas'
+            : /medidas sin revisar/i.test(t) ? 'sinrevisar'   // antes que «sin fallos»: estas NO están dadas por buenas
             : /plano\s*(→|->)|tabla de la clase|^piezas \(la/i.test(t) ? 'tabla'
               : /sin fallos|piezas bien/i.test(t) ? 'bien'
                 : /^(⚠\s*)?(dudas|por comprobar)/i.test(t) ? 'dudas' : 'fallos';
@@ -49,6 +50,10 @@ window.Correccion = (() => {
       if (seccion === 'tabla') { tablaDe().lineas.push(l); continue; }
       if (/^\s*\|/.test(l)) { tablaDe().lineas.push(l); actual = null; continue; }
       if (seccion === 'bien') { if (l.trim()) r.bien.push(corta(l)); continue; }
+      if (seccion === 'sinrevisar') {   // «A, B, C»: un aviso en cada pieza
+        for (const p of corta(l).split(/,\s+/).map(limpio).filter(Boolean)) { bloque = p; nuevo('duda', 'No se ven fallos, pero las medidas no se han podido revisar'); }
+        bloque = ''; actual = null; continue;
+      }
       if (seccion === 'tareas') {
         if ((m = l.match(/^(?:\d+[.)]|[-*])\s+(.*)/))) r.tareas.push(m[1]);
         else if (l.trim() && r.tareas.length) r.tareas[r.tareas.length - 1] += '\n' + l.trim();
