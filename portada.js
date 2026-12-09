@@ -27,7 +27,7 @@
     entrar:   { x: .10, y: .34, s: .62, c: .22, g: 1.45, sep: .8, ver: 0, color: LUZ }
   };
   // en móvil la pieza va arriba y el texto debajo
-  const movil = matchMedia('(max-width: 860px)');
+  const movil = matchMedia('(max-width: 980px)');
   const DENSAS = ['app', 'entrar', 'nota', 'fallos'];
   function clave(nombre) {
     const k = { ...base, ...CLAVES[nombre] };
