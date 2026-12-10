@@ -23,7 +23,7 @@ function detallePieza(caja, f, ctx) {
   let n = 0;
   caja.innerHTML = '';
   if (!f) { caja.append(vacio('Elige una pieza de la lista.', 'centro')); return; }
-  caja.append(h(`<div class="detalle-cab"><h2>${ico(f.general ? 'capas' : 'cubo', 'g')}<span>${esc(f.nombre)}</span></h2>${insignia(f.estado)}</div>`));
+  caja.append(h(`<div class="detalle-cab"><h2>${f.general ? ico('capas', 'g') : miniPieza(f.nombre, f.pieza?.descripcion, f.pieza?.part_number)}<span>${esc(f.nombre)}</span></h2>${insignia(f.estado)}</div>`));
   if (!f.ausente) {
     const abrir = h(`<button type="button" class="b p ancho abrir-pieza">${ico('fuera', 'p')}${f.general ? 'Abrir la entrega en Inventor' : 'Abrir en Inventor'}</button>`);
     abrir.onclick = () => abrirEnInventor(ctx.e, f.general ? '' : f.pieza?.archivo || f.nombre, abrir);
@@ -107,7 +107,7 @@ function pestanaPiezas(e, d, archivo) {
     },
     casillas: { todas: 'Marcar todas las piezas como revisadas', nombre: f => 'Revisada: ' + f.nombre, tiene: f => revisadas.has(f.nombre), poner: (f, si) => { guarda(f, si); if (f === sel) detallePieza(caja, sel, ctx); } },
     columnas: [
-      { t: 'Pieza', valor: f => f.nombre, pinta: f => `<button type="button" class="nombre">${ico(f.general ? 'capas' : 'cubo')}<span>${esc(f.nombre)}</span></button>` },
+      { t: 'Pieza', valor: f => f.nombre, pinta: f => `<button type="button" class="nombre">${f.general ? '<span class="mini-pieza">' + ico('capas') + '</span>' : miniPieza(f.nombre, f.pieza?.descripcion, f.pieza?.part_number)}<span>${esc(f.nombre)}</span></button>` },
       { t: 'Estado', valor: f => ESTADOS[f.estado].p, pinta: f => insignia(f.estado) },
       { t: 'Errores', clase: 'menos', valor: f => f.n || 0, pinta: f => f.n ? String(f.n) : '<span class="suave">—</span>' },
       { t: 'Inventor', clase: 'estrecha', pinta: f => f.ausente ? '<span class="suave">No está</span>' : `<button type="button" class="b chico abrir" data-i="${d.filas.indexOf(f)}">Abrir</button>` }

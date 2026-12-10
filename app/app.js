@@ -40,6 +40,31 @@ const ruta = () => {
   return { pagina: Object.hasOwn(VISTAS, pagina) ? pagina : 'inicio', resto };
 };
 
+// Botón «Volver»: recuerda por dónde has ido dentro de la app. Cambiar de pestaña dentro de la misma página
+// (piezas, corrección, historial de un alumno) no cuenta como un sitio nuevo, para que «Volver» salga de verdad.
+const PRINCIPALES = ['inicio', 'clases', 'proyectos', 'correcciones', 'aprendizajes', 'ajustes'];
+const sitioDe = hash => hash.replace(/^#/, '').split('/').slice(0, 2).join('/');
+const recorrido = [];
+function apuntarRecorrido() {
+  const ahora = location.hash || '#inicio';
+  if (recorrido.length > 1 && recorrido[recorrido.length - 2] === ahora) recorrido.pop();   // ha vuelto atrás
+  else if (recorrido.length && sitioDe(recorrido[recorrido.length - 1]) === sitioDe(ahora)) recorrido[recorrido.length - 1] = ahora;
+  else recorrido.push(ahora);
+  if (recorrido.length > 50) recorrido.shift();
+}
+function botonVolver(pagina, resto, v) {
+  if (PRINCIPALES.includes(pagina) && !resto.filter(Boolean).length) return;   // en las secciones del menú no hace falta
+  const anterior = recorrido.length > 1 ? recorrido[recorrido.length - 2] : null;
+  // sin recorrido (entraste por un enlace): sube un nivel, a la última miga o a su sección del menú
+  const migaArriba = $$('.migas a', v).pop()?.getAttribute('href');
+  const destino = anterior || migaArriba || '#' + seccionDe(pagina);
+  const b = h(`<button type="button" class="b chico volver">${ico('izquierda', 'p')}Volver</button>`);
+  b.onclick = () => { location.hash = destino; };
+  const fila = h('<div class="fila-volver"></div>');
+  const migas = $('.migas', v);
+  if (migas) { migas.before(fila); fila.append(b, migas); } else { v.prepend(fila); fila.append(b); }
+}
+
 async function pintar(enSitio = false) {
   const { pagina, resto } = ruta();
   const v = $('#vista'), mio = ++turno;
@@ -55,6 +80,7 @@ async function pintar(enSitio = false) {
     const nodos = await VISTAS[pagina](resto);
     if (mio !== turno) return;
     v.replaceChildren(...nodos);
+    botonVolver(pagina, resto, v);
     v.dataset.pagina = pagina;
     if (enSitio) v.scrollTop = arriba;
     const h1 = $('h1', v)?.textContent;
@@ -90,7 +116,7 @@ function abrirBuscador() {
       const piezas = await pedir(db.from('analisis_piezas').select('archivo, analisis(entrega_id)').ilike('archivo', `%${q.replace(/[%_\\]/g, '\\$&')}%`).limit(15));
       grupos.push(['Piezas', piezas.map(p => ({ p, e: B.E.get(p.analisis?.entrega_id) })).filter(x => x.e).map(({ p, e }) => {
         const nombre = String(p.archivo).split(/[\\/]/).pop();
-        return { href: `#alumno/${e.id}/piezas/${encodeURIComponent(nombre)}`, i: 'cubo', t: nombre, s: `${e.quien} · ${e.proyecto?.nombre || ''}` };
+        return { href: `#alumno/${e.id}/piezas/${encodeURIComponent(nombre)}`, i: dibujoPieza(nombre), t: nombre, s: `${e.quien} · ${e.proyecto?.nombre || ''}` };
       })]);
     }
     if (mio !== n) return;
@@ -171,7 +197,8 @@ async function empezar(sesion) {
   const trozos = YO.nombre.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
   $('#iniciales').textContent = ((trozos[0]?.[0] || 'P') + (trozos[1]?.[0] || trozos[0]?.[1] || '')).toUpperCase();
 
-  window.addEventListener('hashchange', () => { pintar(); if (ruta().pagina === 'trabajos') revisarAvisos(); });
+  apuntarRecorrido();
+  window.addEventListener('hashchange', () => { apuntarRecorrido(); pintar(); if (ruta().pagina === 'trabajos') revisarAvisos(); });
   let aplazado;
   db.channel('trabajos').on('postgres_changes', { event: '*', schema: 'public', table: 'trabajos' }, () => {
     clearTimeout(aplazado); aplazado = setTimeout(() => { revisarAvisos(); refrescarActividad().catch(() => {}); if (enMarcha()) { _leido = 0; pintar(true); } }, 500);

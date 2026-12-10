@@ -82,6 +82,47 @@ const ICONOS = {
   estrella: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>'
 };
 const ico = (n, clase = '') => `<svg class="ico ${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
+
+/* ---------------- Mini dibujo de cada pieza, según su nombre ---------------- */
+// Cada dibujo, con las palabras (en español, inglés o la norma) que lo eligen. Va en orden: gana la primera que encaja.
+const DIBUJOS_PIEZA = [
+  ['nivelador', /nivelador|leveling|levelling|elesa|ganter/, '<path d="M12 2.5v11"/><path d="m10 5 4 1.4M10 8l4 1.4M10 11l4 1.4"/><path d="M8.5 13.5h7v2h-7z"/><path d="M5 17.5c0 1.7 3.1 3 7 3s7-1.3 7-3v-2H5Z"/>'],
+  ['motor', /motor|reductor|gearbox/, '<rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="M6 6.5v11M9 6.5v11M12 6.5v11"/><path d="M15.5 10h3v4h-3M18.5 12h3"/>'],
+  ['caja', /\bcaja\b|rittal|\bbox\b|cuadro electrico|armario/, '<rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M8 7h8M8 10h5"/><circle cx="16" cy="17" r="1.4"/>'],
+  ['soporte', /soporte|support|bracket|escuadra|cartela|angular|plegad/, '<path d="M4.5 3h4.5v13h11.5v4.5H4.5z"/><circle cx="6.75" cy="7.5" r="1"/><circle cx="16" cy="18.25" r="1"/>'],
+  ['rodamiento', /rodamiento|bearing|\bskf\b|\b6[0-3]\d{2}\b|\b618\d\d\b/, '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3.8"/><circle cx="18.75" cy="12" r="1.4"/><circle cx="16.8" cy="16.8" r="1.4"/><circle cx="12" cy="18.75" r="1.4"/><circle cx="7.2" cy="16.8" r="1.4"/><circle cx="5.25" cy="12" r="1.4"/><circle cx="7.2" cy="7.2" r="1.4"/><circle cx="12" cy="5.25" r="1.4"/><circle cx="16.8" cy="7.2" r="1.4"/>'],
+  ['chaveta', /chaveta|\bkey\b|din 6885|lengueta/, '<path d="M7 6.5h10a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 1 0-7Z"/><path d="M3.5 10v3.5A3.5 3.5 0 0 0 7 17h10a3.5 3.5 0 0 0 3.5-3.5V10"/>'],
+  ['circlip', /circlip|seeger|din 47[12]|anillo elastico|retaining ring/, '<path d="M9 3.6a9 9 0 1 0 6 0"/><circle cx="9.2" cy="6" r="1.3"/><circle cx="14.8" cy="6" r="1.3"/>'],
+  ['arandela', /arandela|washer|din 12[57]\b|iso 7089|iso 7090|grower/, '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/>'],
+  ['tuerca', /tuerca|\bnut\b|iso 403[2-5]|din 93[46]|din 985|din 439/, '<path d="M12 2.5 20.2 7.25v9.5L12 21.5 3.8 16.75v-9.5Z"/><circle cx="12" cy="12" r="3.8"/>'],
+  ['tornillo', /tornillo|screw|bolt|perno|esparrago|iso 40(1[4-7])|iso 4762|iso 10642|din 912|din 933|din 931|din 7991|din 7984|\bm\d+ ?x ?\d+/, '<path d="M7.5 2.5h9v4h-9z"/><path d="M10 6.5v15h4v-15"/><path d="m10 9.5 4 1.5M10 12.5l4 1.5M10 15.5l4 1.5M10 18.5l4 1.5"/>'],
+  ['correa', /correa|\bbelt\b|\bbanda\b|cinta\b/, '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M6 6.5h12a5.5 5.5 0 0 1 0 11H6a5.5 5.5 0 0 1 0-11Z"/>'],
+  ['engranaje', /engranaje|\bgear\b|pinon|rueda dentada|sprocket/, ICONOS.ajustes],
+  ['polea', /polea|pulley/, '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2"/>'],
+  ['muelle', /muelle|resorte|spring/, '<path d="M12 2v2.5l5 1.8-10 3.4 10 3.4-10 3.4 5 1.8V21"/>'],
+  ['pata', /\bpata|\bleg\b|leg\d|\bpie\b|patas/, '<path d="M10 2.5h4v14.5h-4z"/><path d="M4 17h16v3.5H4z"/><path d="M6.5 18.75h.01M17.5 18.75h.01"/>'],
+  ['bastidor', /bastidor|frame|estructura|chasis|chassis|conveyor body|armazon/, '<path d="M2.5 5h19v3.5h-19z"/><path d="M4.5 8.5V21M19.5 8.5V21M4.5 15.5h15"/>'],
+  ['tambor', /tambor|\bdrum|rodillo|\broll\b|cilindro|tubo redondo|round pipe/, '<ellipse cx="7" cy="12" rx="3.2" ry="7.5"/><ellipse cx="7" cy="12" rx="1.1" ry="2.6"/><path d="M7 4.5h10M7 19.5h10"/><path d="M17 4.5a3.2 7.5 0 0 1 0 15"/>'],
+  ['casquillo', /casquillo|\bbush|buje|separador|distanc|spacer|\banillo\b|\bring\b/, '<ellipse cx="9" cy="12" rx="3.6" ry="6.5"/><ellipse cx="9" cy="12" rx="1.6" ry="2.9"/><path d="M9 5.5h6M9 18.5h6"/><path d="M15 5.5a3.6 6.5 0 0 1 0 13"/>'],
+  ['perfil', /tubo cuadrado|square pipe|square tube|perfil|profile|larguero|travesano|rectangular|\bupn\b|\bipn\b|\bheb\b/, '<path d="M3 10h7v7H3z"/><path d="M4.9 11.9h3.2v3.2H4.9z"/><path d="M3 10 14 3h7l-11 7M21 3v7l-11 7"/>'],
+  ['eje', /\beje\b|shaft|axle|\bbar\b|barra|varilla|pasador|\bpin\b|redondo|bulon/, '<rect x="2.5" y="9.3" width="19" height="5.4" rx="1"/><path d="M6.5 9.3v5.4M17.5 9.3v5.4"/><path d="M9.5 9.3v1.6h4.5V9.3"/>'],
+  ['tapa', /\btapa|brida|flange|\blid\b|cover|disco|\bdisc|\bdisk/, '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="5.6" r="1"/><circle cx="18.4" cy="12" r="1"/><circle cx="12" cy="18.4" r="1"/><circle cx="5.6" cy="12" r="1"/>'],
+  ['placa', /placa|plate|chapa|sheet|\bbase|plancha|pletina|\btaco|lamina/, '<path d="M2 10.5 14 4.5l8 4-12 6Z"/><path d="M2 10.5v2.2l8 4 12-6V8.5M10 14.5v2.2"/><ellipse cx="9.2" cy="10" rx="1.5" ry=".8"/><ellipse cx="15" cy="7.6" rx="1.5" ry=".8"/>']
+];
+for (const [k, , dibujo] of DIBUJOS_PIEZA) ICONOS['pz-' + k] = dibujo;
+const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Qué dibujo le toca: por el nombre del archivo, su descripción y su número de pieza. Un ensamblaje es un conjunto.
+function dibujoPieza(...textos) {
+  const t = sinTildes(textos.filter(Boolean).join(' ')).replace(/[_\-.]+/g, ' ');
+  if (/\.iam\b|\biam\b|ensamblaje|assembly|conjunto/.test(sinTildes(textos.join(' ')))) return 'capas';
+  const k = DIBUJOS_PIEZA.find(([, re]) => re.test(t))?.[0];
+  return k ? 'pz-' + k : 'cubo';
+}
+// El dibujo dentro de un cuadradito, para listas y cabeceras
+const miniPieza = (nombre, ...mas) => {
+  const d = dibujoPieza(nombre, ...mas);
+  return `<span class="mini-pieza" title="${esc(d === 'capas' ? 'Ensamblaje' : d === 'cubo' ? 'Pieza' : d.slice(3))}">${ico(d)}</span>`;
+};
 // Lo que todavía no está conectado se ve, pero apagado y con su explicación
 const PRONTO = 'Pendiente: todavía no está conectado';
 const pronto = (html, clase = 'b') => `<button type="button" class="${clase}" disabled title="${PRONTO}">${html}</button>`;

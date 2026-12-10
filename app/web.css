@@ -570,3 +570,62 @@ details.pliegue > :not(summary) { margin: 8px 0; }
 .prog-piezas li.actual small { font-weight: 450; opacity: .7; }
 .prog-piezas li.mas { background: none; color: var(--suave); padding-inline: 4px; }
 @media (prefers-reduced-motion: reduce) { .tramos i.ahora::before { display: none; } .girando { animation-duration: 3s; } .prog-piezas li.actual { animation: none; } }
+
+/* Mini dibujo de cada pieza */
+.mini-pieza { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--panel2); color: var(--texto); }
+.mini-pieza .ico { width: 21px; height: 21px; stroke-width: 1.5; }
+td .nombre .mini-pieza .ico { color: var(--texto); }
+tr.sel .mini-pieza, .detalle-cab .mini-pieza { background: var(--tinta); color: var(--sobre-tinta); }
+tr.sel td .nombre .mini-pieza .ico { color: var(--sobre-tinta); }
+.detalle-cab h2 { display: flex; align-items: center; gap: 12px; }
+.detalle-cab .mini-pieza { width: 44px; height: 44px; border-radius: 13px; }
+.detalle-cab .mini-pieza .ico { display: block; width: 26px; height: 26px; }
+
+/* Volver atrás */
+.fila-volver { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.fila-volver .migas { margin-bottom: 0; }
+.volver { padding-left: 9px; background: var(--panel); }
+.volver .ico { transition: transform .2s var(--salida); }
+@media (hover: hover) and (pointer: fine) { .volver:hover .ico { transform: translateX(-2px); } }
+
+/* ---------------- Menú lateral negro, pegado al borde (2026-12-10) ---------------- */
+.app { gap: 0; padding: 0; }
+.lateral {
+  --l-fondo: #0F1013; --l-texto: #FFFFFF; --l-suave: rgb(255 255 255 / .56); --l-tenue: rgb(255 255 255 / .07); --l-raya: rgb(255 255 255 / .09);
+  color-scheme: dark; background: var(--l-fondo); color: var(--l-texto); border: 0; border-radius: 0; box-shadow: none; padding: 22px 14px 16px; gap: 4px;
+}
+:root[data-tema="oscuro"] .lateral { --l-fondo: #07080B; background: var(--l-fondo); backdrop-filter: none; border-right: 1px solid var(--l-raya); }
+.lateral .marca { color: var(--l-texto); }
+.lateral .marca small { color: var(--l-suave); }
+.lateral .sello { background: var(--l-texto); color: var(--l-fondo); }
+.lateral > .marca { padding: 0 8px 22px; margin-bottom: 0; }
+.lateral .buscador-global { background: var(--l-tenue); color: var(--l-suave); margin-bottom: 18px; }
+.lateral kbd { background: transparent; border-color: var(--l-raya); color: var(--l-suave); }
+.lateral .secciones { gap: 2px; }
+.lateral .secciones a { color: var(--l-suave); min-height: 42px; border-radius: 12px; }
+.lateral .secciones a[aria-current] { background: var(--l-texto); color: var(--l-fondo); }
+.lateral .secciones a[aria-current]::before { content: ""; position: absolute; left: -14px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--l-texto); }
+.lateral .secciones hr { border-top-color: var(--l-raya); margin: 10px 4px; }
+.lateral .pie-lateral { border-top: 1px solid var(--l-raya); padding-top: 14px; }
+.lateral .estado-pc { background: var(--l-tenue); color: var(--l-texto); border-radius: 14px; }
+.lateral .estado-pc small { color: var(--l-suave); }
+.lateral .luz { background: rgb(255 255 255 / .25); }
+.lateral .estado-pc.vivo .luz { background: #3DD68C; }
+.lateral .estado-pc.vivo .luz::after { border-color: #3DD68C; }
+.lateral .punto { box-shadow: 0 0 0 2px var(--l-fondo); }
+.lateral .cuenta { color: var(--l-texto); }
+.lateral .avatar { background: var(--l-texto); color: var(--l-fondo); }
+.lateral .b.plano { color: var(--l-suave); }
+.lateral :focus-visible { outline-color: var(--l-texto); }
+main#vista { padding: 24px 32px 56px; }
+@media (hover: hover) and (pointer: fine) {
+  .lateral .secciones a:hover:not([aria-current]) { background: var(--l-tenue); color: var(--l-texto); }
+  .lateral .buscador-global:hover { border-color: var(--l-raya); color: var(--l-texto); }
+  .lateral .estado-pc:hover { background: rgb(255 255 255 / .11); }
+  .lateral .cuenta:hover { background: var(--l-tenue); }
+  .lateral .b.plano:hover:not(:disabled) { background: var(--l-tenue); color: var(--l-texto); }
+}
+@media (max-width: 900px) {
+  .lateral { inset: 0 auto 0 0; width: min(290px, calc(100vw - 40px)); border-radius: 0 20px 20px 0; }
+  main#vista { padding: 16px 14px 40px; }
+}
