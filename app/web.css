@@ -532,3 +532,41 @@ details.pliegue > :not(summary) { margin: 8px 0; }
 /* Lápiz para cambiar el nombre, junto al título */
 .titulo h1 .lapiz { vertical-align: middle; margin-left: 6px; color: var(--suave); }
 @media (hover: hover) and (pointer: fine) { .titulo h1 .lapiz { opacity: .55; transition: opacity .15s ease; } .titulo:hover h1 .lapiz, .titulo h1 .lapiz:focus-visible { opacity: 1; } }
+
+/* Progreso de una corrección: pasos, pieza actual y piezas hechas */
+.prog-cab b { font-size: 14px; }
+.prog-pct { font-size: 22px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.prog-pct small { font-size: 12px; font-weight: 500; margin-left: 1px; opacity: .7; }
+.tramos { display: flex; gap: 4px; margin: 10px 0 8px; }
+.tramos i { flex: 1; height: 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); overflow: hidden; position: relative; }
+.tramos i.hecho { background: currentColor; }
+.tramos i.ahora::after { content: ""; position: absolute; inset: 0 auto 0 0; width: max(var(--lleno, 0%), 10%); border-radius: inherit; background: currentColor; transition: width .6s var(--salida); }
+.tramos i.ahora::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 35%, transparent), transparent); transform: translateX(-100%); animation: brillo 1.6s ease-in-out infinite; }
+@keyframes brillo { to { transform: translateX(100%); } }
+.girando { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(1turn); } }
+.prog-pieza { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: 13.5px; min-width: 0; }
+.prog-pieza .nombre { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-pieza .suave { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+.prog.completo { padding: 6px 0 12px; max-width: 640px; }
+.prog-pasos { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.prog-pasos > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 12px; }
+.prog-pasos > li:not(:last-child)::before { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: 2px; width: 1px; background: var(--borde); }
+.prog-pasos > li.hecho:not(:last-child)::before { background: var(--tinta); }
+.prog-pasos .marca { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 650; background: var(--panel2); color: var(--suave); }
+.prog-pasos .hecho .marca { background: var(--tinta); color: var(--sobre-tinta); }
+.prog-pasos .ahora .marca { background: var(--tinta); color: var(--sobre-tinta); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tinta) 14%, transparent); }
+.prog-pasos .ahora .marca .girando { width: 14px; height: 14px; }
+.prog-pasos .paso-nombre { margin: 4px 0 0; display: flex; gap: 10px; align-items: baseline; font-weight: 560; }
+.prog-pasos .falta .paso-nombre { color: var(--suave); font-weight: 450; }
+.prog-pasos .hecho .paso-nombre { color: var(--suave); }
+.prog-pasos .paso-nombre small { color: var(--suave); font-weight: 500; font-variant-numeric: tabular-nums; }
+.prog-piezas { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.prog-piezas li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; background: var(--panel2); max-width: 100%; }
+.prog-piezas li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-piezas li.hecha { color: var(--suave); }
+.prog-piezas li.hecha .ico { width: 13px; height: 13px; color: var(--ok); }
+.prog-piezas li.actual { background: var(--tinta); color: var(--sobre-tinta); font-weight: 600; animation: abre .3s var(--salida); }
+.prog-piezas li.actual small { font-weight: 450; opacity: .7; }
+.prog-piezas li.mas { background: none; color: var(--suave); padding-inline: 4px; }
+@media (prefers-reduced-motion: reduce) { .tramos i.ahora::before { display: none; } .girando { animation-duration: 3s; } .prog-piezas li.actual { animation: none; } }

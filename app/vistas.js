@@ -304,7 +304,7 @@ VISTAS.clases = async () => {
     rejilla.append(seccion);
   }
   if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases.'));
-  return [cabeceraPagina('birrete', 'Clases', 'Tus grupos, sus proyectos y los alumnos identificados por código.'), rejilla];
+  return [cabeceraPagina('birrete', 'Clases', 'Tus grupos, sus proyectos y sus alumnos.'), rejilla];
 };
 
 /* ---------------- Correcciones ---------------- */
@@ -475,7 +475,7 @@ VISTAS.trabajos = async () => {
     const abierto = t.estado === 'pendiente' || t.estado === 'en_curso';
     const ver = t.estado === 'ok' && t.resultado?.entrega_id ? `<p><a class="b p" href="#alumno/${esc(t.resultado.entrega_id)}/correccion">Ver la corrección y descargarla</a></p>` : '';
     const d = h(`<details class="pliegue"><summary>${insigniaDe(ESTADO_TRABAJO, t.estado)} ${esc(t.titulo || t.script)} <span class="suave">${esc(hora(t.creado))}</span></summary>
-      ${abierto ? htmlProgreso(t) : ''}${ver}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${t.salida ? `<pre class="log">${esc(t.salida)}</pre>` : '<p class="vacio">Sin salida todavía.</p>'}
+      ${abierto ? htmlProgreso(t, true) : ''}${ver}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${t.salida ? `<pre class="log">${esc(t.salida)}</pre>` : '<p class="vacio">Sin salida todavía.</p>'}
       ${abierto ? '<p><button type="button" class="b">Cancelar</button></p>' : ''}</details>`);
     if (abiertos.has(t.id) || abierto || t === ultimo) d.open = true;   // lo que está en marcha se ve desplegado, con su progreso
     d.ontoggle = () => { if (d.open) abiertos.add(t.id); else abiertos.delete(t.id); };

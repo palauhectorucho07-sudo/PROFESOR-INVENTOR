@@ -1,6 +1,7 @@
 // Qué está haciendo el PC con Inventor: un panel siempre visible mientras haya trabajos esperando o en marcha,
 // con el paso en que va, el porcentaje y cuánto queda (aproximado). Los datos los sube el PC cada 5 segundos
-// (trabajos.resultado.progreso, ver app\nube.ps1). No lleva nombres de archivos: solo el paso y cuántos van.
+// (trabajos.resultado.progreso, ver app\nube.ps1): el paso, cuántos van y los nombres de las piezas del paso actual
+// (con los nombres de alumnos ya tapados en el PC).
 'use strict';
 const TRABAJO_ACTIVO = ['pendiente', 'en_curso'];
 let _activos = new Map();       // trabajos que estaban esperando o en marcha en el último repaso, para avisar cuando terminen
@@ -33,12 +34,51 @@ function infoProgreso(t) {
   return { pct, indeterminado: !p, titulo: 'Corrigiendo ahora', detalle, restante, paso, desde: ini ? `Empezó hace ${enTiempo(Date.now() - ini)}` : '' };
 }
 
-function htmlProgreso(t) {
+// Barra hecha de pasos: los terminados llenos, el actual a medias, los que faltan vacíos
+function tramosPasos(p) {
+  const fases = p?.fases?.length ? p.fases : null;
+  if (!fases) return '';
+  const dentro = p.n > 0 ? Math.max(0, Math.min(1, (p.i - 1) / p.n)) : 0;
+  return `<div class="tramos" aria-hidden="true">${fases.map((f, k) => {
+    const estado = k + 1 < p.paso ? 'hecho' : k + 1 === p.paso ? 'ahora' : '';
+    return `<i class="${estado}" title="${esc(f)}"${estado === 'ahora' ? ` style="--lleno:${Math.round(dentro * 100)}%"` : ''}></i>`;
+  }).join('')}</div>`;
+}
+
+// el PC escribe sin tildes (sus scripts son ANSI)
+const conTildes = s => String(s || "").replace(/\banalisis\b/g, "análisis");
+
+// completo = la vista de «Trabajos del PC»: lista de pasos y piezas una a una
+function htmlProgreso(t, completo) {
   const i = infoProgreso(t);
-  const barra = `<div class="barra-p ${i.indeterminado ? 'esperando' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" ${i.indeterminado ? '' : `aria-valuenow="${i.pct}"`} aria-label="${esc(i.titulo)}"><i style="width:${i.indeterminado ? 100 : i.pct}%"></i></div>`;
-  return `<div class="prog"><div class="prog-cab"><b>${esc(i.titulo)}</b>${i.indeterminado ? '' : `<span>${i.pct} %</span>`}</div>${barra}
-    ${i.detalle ? `<p class="prog-linea">${esc(i.detalle)}</p>` : ''}
-    <p class="prog-pie suave">${[i.paso, i.restante, i.desde].filter(Boolean).map(esc).join(' · ')}</p></div>`;
+  const p0 = t.estado === "en_curso" ? t.resultado?.progreso : null;
+  const p = p0 ? { ...p0, fase: conTildes(p0.fase), fases: (p0.fases || []).map(conTildes) } : null;
+  const tramos = tramosPasos(p);
+  const barra = tramos || `<div class="barra-p ${i.indeterminado ? 'esperando' : ''}"><i style="width:${i.indeterminado ? 100 : i.pct}%"></i></div>`;
+  const accesible = `role="progressbar" aria-valuemin="0" aria-valuemax="100" ${i.indeterminado ? '' : `aria-valuenow="${i.pct}"`} aria-label="${esc(i.titulo)}"`;
+  const pieza = p?.actual ? `<p class="prog-pieza"><span class="girando" aria-hidden="true"></span><span class="nombre">${esc(p.actual)}</span>${p.n > 1 ? `<span class="suave">${p.i} de ${p.n}</span>` : ''}</p>` : '';
+  const cab = `<div class="prog-cab"><b>${esc(p ? p.fase : i.titulo)}</b>${i.indeterminado ? '' : `<span class="prog-pct">${i.pct}<small>%</small></span>`}</div>`;
+  const pie = `<p class="prog-pie suave">${[i.paso, i.restante, completo ? i.desde : ''].filter(Boolean).map(esc).join(' · ')}</p>`;
+  if (!completo || !p?.fases?.length) {
+    return `<div class="prog" ${accesible}>${cab}${barra}${pieza || (i.detalle && !p ? `<p class="prog-linea">${esc(i.detalle)}</p>` : '')}${pie}</div>`;
+  }
+  // Vista completa: cada paso con su estado y, en el actual, las piezas
+  const pasos = p.fases.map((f, k) => {
+    const n = k + 1, estado = n < p.paso ? 'hecho' : n === p.paso ? 'ahora' : 'falta';
+    const marca = estado === 'hecho' ? ico('check', 'p') : estado === 'ahora' ? '<span class="girando"></span>' : n;
+    let piezas = '';
+    if (estado === 'ahora' && (p.actual || p.hechas?.length)) {
+      const antes = Math.max(0, (p.i - 1) - (p.hechas?.length || 0));   // terminadas que ya no caben en la lista
+      const faltan = Math.max(0, p.n - p.i);
+      piezas = `<ul class="prog-piezas">${antes ? `<li class="mas">${antes} más ya revisadas</li>` : ''}
+        ${(p.hechas || []).map(x => `<li class="hecha">${ico('check', 'p')}<span>${esc(x)}</span></li>`).join('')}
+        ${p.actual ? `<li class="actual"><span class="girando"></span><span>${esc(p.actual)}</span><small>revisando ahora</small></li>` : ''}
+        ${faltan ? `<li class="mas">${faltan === 1 ? 'Falta 1 más' : `Faltan ${faltan} más`}</li>` : ''}</ul>`;
+    }
+    const cuenta = estado === 'ahora' && p.n > 1 ? `<small>${p.i} de ${p.n}</small>` : '';
+    return `<li class="${estado}"><span class="marca">${marca}</span><div><p class="paso-nombre">${esc(f)}${cuenta}</p>${piezas}</div></li>`;
+  }).join('');
+  return `<div class="prog completo" ${accesible}>${cab}${barra}${pie}<ol class="prog-pasos">${pasos}</ol></div>`;
 }
 
 function pintarActividad(activos) {
