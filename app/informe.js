@@ -253,7 +253,7 @@ function informeDe(B, e, corr, doc) {
   const quitados = Informe.sinOtros(d, [...new Set(B.alumnos.map(a => a.codigo))].filter(c => c && c !== e.codigo));
   const fecha = String(corr.fecha || '').match(/^(\d{4})-(\d\d)-(\d\d)/);
   const sub = ['Corrección', e.proyecto?.nombre, e.clase, fecha && `${fecha[3]}/${fecha[2]}/${fecha[1]}`].filter(Boolean).join(' · ');
-  return { nombre: nombreArchivo(`Corrección ${e.codigo} - ${e.proyecto?.nombre || 'entrega'}`), datos: Informe.pdf({ titulo: e.codigo, sub }, d), quitados, codigo: e.codigo };
+  return { nombre: nombreArchivo(`Corrección ${e.quien} - ${e.proyecto?.nombre || 'entrega'}`), datos: Informe.pdf({ titulo: e.quien, sub: e.alumno?.nombre ? `${e.codigo} · ${sub}` : sub }, d), quitados, codigo: e.quien };
 }
 const avisarQuitados = codigos => dialogo('Revísalo antes de dárselo', h(`<p>En la corrección de ${esc(codigos.join(', '))} salía el código de otro alumno y se ha cambiado por «otro alumno».</p>`));
 
@@ -285,7 +285,7 @@ async function descargarTodas(proyecto, entregas, boton) {
         usados.add(nombre.toLowerCase());
         archivos.push({ nombre: nombre + '.pdf', datos: r.datos });
         if (r.quitados) revisar.push(r.codigo);
-      } catch { sinPdf.push(e.codigo); }
+      } catch { sinPdf.push(e.quien); }
     }
     if (!archivos.length) throw new Error('No hay ninguna corrección que se pueda descargar.');
     bajar(nombreArchivo(`Correcciones - ${proyecto.nombre}`) + '.zip', Informe.zip(archivos));

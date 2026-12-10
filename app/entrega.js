@@ -34,7 +34,7 @@ async function trasPedir(texto) {
 // e = la entrega, con su proyecto y su alumno. La corrección anterior queda en el Historial.
 function volverACorregir(e) {
   const f = h(`<form class="renombrar">
-    <p>Se hará una corrección nueva de <b>${esc(e.codigo)}</b> con los puntos y los archivos que tiene ahora el proyecto. La anterior queda en el Historial.</p>
+    <p>Se hará una corrección nueva de <b>${esc(e.quien)}</b> con los puntos y los archivos que tiene ahora el proyecto. La anterior queda en el Historial.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">Volver a corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [enviar, cancelar] = $$('button', f);
@@ -61,13 +61,13 @@ function volverACorregir(e) {
 // proyecto = { id, nombre, clave }
 async function subirEntrega(proyecto) {
   const B = await base();
-  const alumnos = [...B.alumnos].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+  const alumnos = [...B.alumnos].sort((a, b) => quienEs(a).localeCompare(quienEs(b), 'es', { numeric: true }));
   const nuevoCodigo = siguienteCodigoWeb(alumnos);
   const f = h(`<form class="renombrar">
     <p class="suave">El archivo se guarda en tu espacio privado. El PC con Inventor lo analiza y aquí aparece el resultado. El nombre del archivo no se sube: aquí solo se ve el código del alumno.</p>
     <label>Entrega del alumno (.zip, hasta 50 MB)<input type="file" name="archivo" accept=".zip,application/zip" required></label>
-    <label>Estudiante<select name="alumno"><option value="">Sin asignar</option><option value="nuevo">Alumno nuevo: ${nuevoCodigo}</option>${alumnos.map(a => `<option value="${esc(a.id)}">${esc(a.codigo)}${B.G.get(a.grupo_id) ? ' · ' + esc(B.G.get(a.grupo_id).nombre) : ''}</option>`).join('')}</select></label>
-    <p class="suave">En internet no se guardan nombres, solo códigos. Si creas uno nuevo, apunta en tu lista qué alumno es.</p>
+    <label>Estudiante<select name="alumno"><option value="">Sin asignar</option><option value="nuevo">Alumno nuevo: ${nuevoCodigo}</option>${alumnos.map(a => `<option value="${esc(a.id)}">${esc(quienEs(a))}${a.nombre ? ` (${esc(a.codigo)})` : ''}${B.G.get(a.grupo_id) ? ' · ' + esc(B.G.get(a.grupo_id).nombre) : ''}</option>`).join('')}</select></label>
+    <p class="suave">Si creas uno nuevo, luego puedes ponerle nombre con el lápiz de su página.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('subir', 'p')}Subir y corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [enviar, cancelar] = $$('button', f);

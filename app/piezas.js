@@ -248,7 +248,7 @@ function arbol(B, { alumno, proyecto, clase } = {}) {
           clave: `p:${c.id}:${p.id}`, texto: p.nombre, href: '#proyectos/' + p.id,
           abierto: proyectoActual === p.id && claseAbierta === c.id,
           actual: !alumno && proyectoActual === p.id,
-          hijos: () => p.trabajos.map(t => nodo({ texto: t.codigo, href: `#alumno/${t.id}/piezas`, actual: !!e && t.proyecto_id === e.proyecto_id && t.alumno_id === e.alumno_id && (!!e.alumno_id || t.id === e.id) }))
+          hijos: () => p.trabajos.map(t => nodo({ texto: t.quien, href: `#alumno/${t.id}/piezas`, actual: !!e && t.proyecto_id === e.proyecto_id && t.alumno_id === e.alumno_id && (!!e.alumno_id || t.id === e.id) }))
         })) : [hueco('Sin entregas')]
       })),
       ...(sinEntregas.length ? [nodo({ clave: 'sinentregas', texto: 'Sin entregas todavía', hijos: () => sinEntregas.map(p => nodo({ texto: p.nombre, icono: 'capas', href: '#proyectos/' + p.id, actual: proyectoActual === p.id })) })] : []),

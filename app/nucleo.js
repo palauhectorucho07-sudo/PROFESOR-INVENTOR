@@ -38,6 +38,7 @@ const ICONOS = {
   capas: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
   ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  lapiz: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5Z"/><path d="m15 5 4 4"/>',
   chispas: '<path d="M9.9 15.5A2 2 0 0 0 8.5 14.1L2.4 12.5a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/><path d="M20 3v4M22 5h-4"/>',
   ajustes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -115,12 +116,14 @@ function markdown(src) {
 }
 
 /* ---------------- Datos ---------------- */
+// Lo que se ve de un alumno: su nombre si se lo has puesto; si no, su código (A001)
+const quienEs = a => a?.nombre || a?.codigo || 'Sin código';
 let _base = null, _leido = 0;
 async function base(forzar) {
   if (!forzar && _base && Date.now() - _leido < 30000) return _base;
   const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
     pedirTodo(() => db.from('grupos').select('id, nombre, curso').order('nombre').order('id')),
-    pedirTodo(() => db.from('alumnos').select('id, codigo, grupo_id').order('codigo').order('id')),
+    pedirTodo(() => db.from('alumnos').select('id, codigo, nombre, grupo_id').order('codigo').order('id')),
     pedirTodo(() => db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre').order('id')),
     pedirTodo(() => db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, ruta_almacen, recibida, creado').order('creado', { ascending: false }).order('id')),
     pedirTodo(() => db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }).order('id'))
@@ -129,7 +132,7 @@ async function base(forzar) {
   const G = por(grupos), A = por(alumnos), P = por(proyectos), E = por(entregas);
   for (const e of entregas) {
     e.proyecto = P.get(e.proyecto_id); e.alumno = A.get(e.alumno_id); e.grupo = G.get(e.alumno?.grupo_id);
-    e.codigo = e.alumno?.codigo || 'Sin código'; e.clase = e.grupo?.nombre || 'Sin clase'; e.corrs = [];
+    e.codigo = e.alumno?.codigo || 'Sin código'; e.quien = quienEs(e.alumno); e.clase = e.grupo?.nombre || 'Sin clase'; e.corrs = [];
   }
   for (const c of correcciones) { c.entrega = E.get(c.entrega_id); c.entrega?.corrs.push(c); }
   for (const e of entregas) e.corr = e.corrs.find(c => c.estado !== 'superada') || e.corrs[0];
@@ -139,39 +142,53 @@ async function base(forzar) {
     const k = `${e.proyecto_id}|${e.alumno_id || e.id}`;
     if (!vistos.has(k)) vistos.set(k, e);
   }
-  const trabajos = [...vistos.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+  const trabajos = [...vistos.values()].sort((a, b) => a.quien.localeCompare(b.quien, 'es', { numeric: true }));
   _base = { grupos, alumnos, proyectos, entregas, correcciones, trabajos, G, A, P, E };
   _leido = Date.now();
   return _base;
 }
 
-// Cambia el nombre que se ve en la web de una clase ('grupos') o de un proyecto ('proyectos'). En el ordenador no cambia nada:
-// la importación recuerda este nombre y sigue encontrando el proyecto por su clave (el nombre de la carpeta).
-function cambiarNombre(tabla, id, actual, que) {
-  const f = h(`<form class="renombrar"><p class="suave">Solo cambia cómo se llama aquí, en la web. En tu ordenador sigue igual.</p>
-    <label>Nombre<input type="text" name="nombre" maxlength="80" required autocomplete="off" spellcheck="false"></label>
+// Cambia el nombre que se ve en la web de una clase ('grupos'), un proyecto ('proyectos') o un alumno ('alumnos').
+// En el ordenador no cambia nada: la importación sigue encontrando el proyecto por su clave (el nombre de la carpeta)
+// y al alumno por su código (A001). Un alumno sin nombre se ve con su código.
+function cambiarNombre(tabla, id, actual, que, codigo) {
+  const alumno = tabla === 'alumnos';
+  const f = h(`<form class="renombrar"><p class="suave">${alumno
+      ? `Se guarda con tu cuenta y lo verás en todas partes. Su código sigue siendo <b>${esc(codigo || '')}</b>: déjalo vacío para ver solo el código.`
+      : 'Solo cambia cómo se llama aquí, en la web. En tu ordenador sigue igual.'}</p>
+    <label>Nombre<input type="text" name="nombre" maxlength="80" autocomplete="off" spellcheck="false"></label>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [guardar, cancelar] = $$('button', f);
-  f.nombre.value = actual;
+  f.nombre.required = !alumno;
+  f.nombre.value = actual || '';
+  if (alumno) f.nombre.placeholder = 'Nombre y apellidos';
   cancelar.onclick = () => $('#d-aviso').close();
   f.onsubmit = async ev => {
     ev.preventDefault();
     const nuevo = f.nombre.value.trim().replace(/\s+/g, ' ');
     const decir = t => { error.textContent = t; error.hidden = false; };
-    if (!nuevo) return decir('Escribe un nombre.');
-    if (nuevo === actual) return $('#d-aviso').close();
+    if (!nuevo && !alumno) return decir('Escribe un nombre.');
+    if (nuevo === (actual || '')) return $('#d-aviso').close();
     guardar.disabled = true;
-    const { error: e } = await db.from(tabla).update({ nombre: nuevo }).eq('id', id);
+    const { error: e } = await db.from(tabla).update({ nombre: nuevo || null }).eq('id', id);
     guardar.disabled = false;
     if (e) return decir(e.code === '23505' ? 'Ya hay uno con ese nombre.' : 'No se ha podido guardar. Inténtalo otra vez.');
     $('#d-aviso').close();
     await base(true);
     await pintar(true);
-    avisar(`Ahora se llama «${nuevo}».`);
+    avisar(nuevo ? `Ahora se llama «${nuevo}».` : `Ahora se ve con su código, ${codigo}.`);
   };
   dialogo(que, f);
   f.nombre.focus(); f.nombre.select();
+}
+
+// Lápiz junto al título de la página para cambiar el nombre
+function lapiz(cab, etiqueta, fn) {
+  const b = h(`<button type="button" class="b solo chico plano lapiz" aria-label="${esc(etiqueta)}" title="${esc(etiqueta)}">${ico('lapiz', 'p')}</button>`);
+  b.onclick = fn;
+  $('h1', cab).append(b);
+  return cab;
 }
 
 // El PC está encendido (con la app abierta) si ha dado señales hace menos de 90 segundos

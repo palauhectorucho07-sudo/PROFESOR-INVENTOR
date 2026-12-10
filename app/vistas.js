@@ -75,8 +75,8 @@ VISTAS.inicio = async () => {
   // 4. Últimas correcciones: una tarjeta por alumno, con su nota y la franja de fallos
   const ultimos = [...corregidos].sort((a, b) => String(b.corr.creado || b.corr.fecha).localeCompare(String(a.corr.creado || a.corr.fecha))).slice(0, 8);
   const lista = h(`<div class="ultimas"></div>`);
-  ultimos.forEach((t, i) => lista.append(h(`<a class="alumno-tarjeta entra" style="--i:${4 + i}" href="#alumno/${esc(t.id)}/piezas" aria-label="${esc(`${t.codigo}, ${t.proyecto?.nombre || ''}: ${t.corr.nota != null ? 'nota ' + nota(t.corr.nota) : 'sin nota'}, ${textoFallos(t.corr)}`)}">
-    <div class="arriba"><div class="quien"><b>${esc(t.codigo)}</b><small>${esc(t.proyecto?.nombre || 'Sin proyecto')} · ${esc(t.clase)}</small></div>
+  ultimos.forEach((t, i) => lista.append(h(`<a class="alumno-tarjeta entra" style="--i:${4 + i}" href="#alumno/${esc(t.id)}/piezas" aria-label="${esc(`${t.quien}, ${t.proyecto?.nombre || ''}: ${t.corr.nota != null ? 'nota ' + nota(t.corr.nota) : 'sin nota'}, ${textoFallos(t.corr)}`)}">
+    <div class="arriba"><div class="quien"><b>${esc(t.quien)}</b><small>${esc(t.proyecto?.nombre || 'Sin proyecto')} · ${esc(t.clase)}</small></div>
       <span class="calif${t.corr.nota == null ? ' sin' : ''}">${t.corr.nota == null ? '—' : esc(nota(t.corr.nota))}</span></div>
     ${franja(t.corr)}
     <div class="abajo"><span>${esc(cuando(t.corr.creado || t.corr.fecha))}</span><span>${t.corr.estado === 'borrador' ? 'Borrador' : 'Definitiva'}</span></div></a>`)));
@@ -134,9 +134,9 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const grupos = new Set(trabajos.map(t => t.grupo?.id).filter(Boolean));
   const entregados = new Set(trabajos.map(claveAlumno));
   const alumnos = [
-    ...trabajos.map(t => ({ codigo: t.codigo, clase: t.clase, t, estado: estadoProyecto(t), version: B.entregas.filter(e => e.proyecto_id === id && claveAlumno(e) === claveAlumno(t)).length, nota: t.corr?.nota ?? null, actividad: t.corr?.creado || t.corr?.fecha || t.creado })),
-    ...B.alumnos.filter(a => grupos.has(a.grupo_id) && !entregados.has(a.id)).map(a => ({ codigo: a.codigo, clase: B.G.get(a.grupo_id)?.nombre, estado: 'sin', version: 0, nota: null, actividad: null }))
-  ].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+    ...trabajos.map(t => ({ codigo: t.codigo, quien: t.quien, al: t.alumno, clase: t.clase, t, estado: estadoProyecto(t), version: B.entregas.filter(e => e.proyecto_id === id && claveAlumno(e) === claveAlumno(t)).length, nota: t.corr?.nota ?? null, actividad: t.corr?.creado || t.corr?.fecha || t.creado })),
+    ...B.alumnos.filter(a => grupos.has(a.grupo_id) && !entregados.has(a.id)).map(a => ({ codigo: a.codigo, quien: quienEs(a), al: a, clase: B.G.get(a.grupo_id)?.nombre, estado: 'sin', version: 0, nota: null, actividad: null }))
+  ].sort((a, b) => a.quien.localeCompare(b.quien, "es", { numeric: true }));
   const hechos = trabajos.filter(t => t.corr), cola = trabajos.filter(t => !t.corr);
   const notas = hechos.map(t => t.corr.nota).filter(n => n != null);
   const url = t => `#proyectos/${id}/${t}`;
@@ -148,31 +148,28 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const subir = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir entrega</button>`);
   subir.onclick = () => subirEntrega(p);
   // lo que se usa poco va en «Más opciones», para que la cabecera no se llene de botones
-  const mas = botonMas([
-    { t: 'Cambiar nombre', i: 'ajustes', fn: () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto') },
-    { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }
-  ]);
+  const mas = botonMas([{ t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }]);
   if (hechos.length) todosPdf.classList.remove('p');
   const out = [
     migas([['Proyectos', '#proyectos'], ...(clases.length === 1 ? [[clases[0], '#clases']] : []), [p.nombre, null, 'capas']]),
-    cabeceraPagina('cubo', p.nombre, [clases.join(', ') || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
-      estado, hechos.length ? todosPdf : null, subir, mas),
+    lapiz(cabeceraPagina('cubo', p.nombre, [clases.join(', ') || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
+      estado, hechos.length ? todosPdf : null, subir, mas), 'Cambiar el nombre del proyecto', () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto')),
     pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['estudiantes', 'Estudiantes', 'usuarios', url('estudiantes')], ['entregas', 'Entregas', 'archivo', url('entregas')], ['correcciones', 'Correcciones', 'ok', url('correcciones')], ['rubrica', 'Rúbrica', 'rejilla', url('rubrica')], ['recursos', 'Recursos', 'capas', url('recursos')]], t)
   ];
 
   const tablaAlumnos = porPagina => listado({
     nombre: 'Estudiantes', icono: null, filas: alumnos, porPagina, pista: 'Buscar estudiante…',
-    texto: a => `${a.codigo} ${a.clase}`,
+    texto: a => `${a.quien} ${a.codigo} ${a.clase}`,
     filtro: { nombre: 'Estado', opciones: [['', 'Todos'], ...Object.entries(ESTADO_ALUMNO).map(([k, v]) => [k, v[0]])], pasa: (a, o) => !o || a.estado === o },
     columnas: [
-      { t: 'Estudiante', valor: a => a.codigo, pinta: a => a.t ? `<a class="nombre" href="#alumno/${esc(a.t.id)}/piezas">${esc(a.codigo)}</a>` : `<span>${esc(a.codigo)}</span>` },
+      { t: "Estudiante", valor: a => a.quien, pinta: a => (a.t ? `<a class="nombre" href="#alumno/${esc(a.t.id)}/piezas">${esc(a.quien)}</a>` : `<span>${esc(a.quien)}</span>`) + (a.al?.nombre ? ` <small class="suave">${esc(a.codigo)}</small>` : "") },
       { t: 'Estado', valor: a => ESTADO_ALUMNO[a.estado][3], pinta: a => insigniaDe(ESTADO_ALUMNO, a.estado) },
       { t: 'Entrega', clase: 'menos', valor: a => a.version, pinta: a => a.version ? `v${a.version}` : '<span class="suave">—</span>' },
       { t: 'Nota', valor: a => a.nota ?? -1, pinta: a => a.nota != null ? `<span class="nota-chip">${esc(nota(a.nota))}</span>` : '<span class="suave">—</span>' },
       { t: 'Última actividad', clase: 'menos', valor: a => a.actividad || '', pinta: a => a.actividad ? esc(cuando(a.actividad)) : '<span class="suave">Aún sin entrega</span>' }
     ],
     alPulsar: a => { if (a.t) location.hash = `#alumno/${a.t.id}/piezas`; },
-    menuFila: a => a.t ? [{ t: 'Ver las piezas', i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: 'Todavía sin entrega' }],
+    menuFila: a => [...(a.t ? [{ t: "Ver las piezas", i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: "Todavía sin entrega" }]), ...(a.al ? [{ t: "Cambiar nombre", i: "lapiz", fn: () => cambiarNombre("alumnos", a.al.id, a.al.nombre, "Nombre del alumno", a.codigo) }] : [])],
     nadaTxt: 'Todavía no hay estudiantes en este proyecto.'
   });
 
@@ -181,10 +178,10 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   if (t === 'entregas') {
     const todas = B.entregas.filter(e => e.proyecto_id === id);
     return [...out, listado({
-      nombre: 'Entregas', filas: todas, pista: 'Buscar entrega o alumno…', texto: e => `${e.nombre_archivo} ${e.codigo}`,
+      nombre: 'Entregas', filas: todas, pista: 'Buscar entrega o alumno…', texto: e => `${e.nombre_archivo} ${e.quien} ${e.codigo}`,
       columnas: [
         { t: 'Archivo', valor: e => e.nombre_archivo || '', pinta: e => `<a class="nombre" href="#alumno/${esc(e.id)}/historial">${ico('archivo')}<span>${esc(e.nombre_archivo || 'Entrega')}</span></a>` },
-        { t: 'Estudiante', valor: e => e.codigo, pinta: e => esc(e.codigo) },
+        { t: 'Estudiante', valor: e => e.quien, pinta: e => esc(e.quien) },
         { t: 'Recibida', clase: 'menos', valor: e => e.recibida || e.creado || '', pinta: e => esc(cuando(e.recibida || e.creado)) },
         { t: 'Estado', valor: e => e.corr ? 0 : 1, pinta: e => insigniaDe(ESTADO_ALUMNO, e.corr ? 'corregido' : 'entregado') }
       ],
@@ -218,12 +215,12 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
     <div>${ico('capas', 'p')}<dt>Archivos</dt><dd><a href="${url('recursos')}">${plural(archivos.length, 'archivo', 'archivos')}</a></dd></div>
     <div>${ico('trofeo', 'p')}<dt>Rúbrica</dt><dd><a href="${url('rubrica')}">${p.rubrica_puntos ? 'Puntos puestos para la nota' : rubrica.length ? `${plural(rubrica.length, 'apartado', 'apartados')} · ${nota(rubrica.reduce((s, r) => s + Number(r.puntos || 0), 0))} puntos` : 'Sin rúbrica'}</a></dd></div></dl>`);
   const colaPanel = panel(`Cola de correcciones (${cola.length})`, 'ok', cola.length
-    ? `<ul class="lista-simple">${cola.slice(0, 5).map(e => `<li><span class="cuadro">${ico('archivo', 'p')}</span><a class="texto" href="#alumno/${esc(e.id)}/piezas"><b>${esc(e.codigo)}</b><small>Entrega · ${esc(cuando(e.recibida || e.creado))}</small></a></li>`).join('')}</ul>`
+    ? `<ul class="lista-simple">${cola.slice(0, 5).map(e => `<li><span class="cuadro">${ico('archivo', 'p')}</span><a class="texto" href="#alumno/${esc(e.id)}/piezas"><b>${esc(e.quien)}</b><small>Entrega · ${esc(cuando(e.recibida || e.creado))}</small></a></li>`).join('')}</ul>`
     : '<p class="vacio">No hay entregas esperando corrección.</p>');
 
   const eventos = [
-    ...B.entregas.filter(e => e.proyecto_id === id).map(e => ({ f: e.recibida || e.creado, i: 'subir', tono: '', quien: e.codigo, que: 'Entrega recibida', extra: e.nombre_archivo, id: e.id })),
-    ...corrs.map(c => ({ f: c.creado || c.fecha, i: 'check', tono: 'ok', quien: c.entrega.codigo, que: c.estado === 'superada' ? 'Corrección anterior' : 'Entrega corregida', extra: c.nota != null ? `Calificación: ${nota(c.nota)}` : c.nota_texto, id: c.entrega.id }))
+    ...B.entregas.filter(e => e.proyecto_id === id).map(e => ({ f: e.recibida || e.creado, i: 'subir', tono: '', quien: e.quien, que: 'Entrega recibida', extra: e.nombre_archivo, id: e.id })),
+    ...corrs.map(c => ({ f: c.creado || c.fecha, i: 'check', tono: 'ok', quien: c.entrega.quien, que: c.estado === 'superada' ? 'Corrección anterior' : 'Entrega corregida', extra: c.nota != null ? `Calificación: ${nota(c.nota)}` : c.nota_texto, id: c.entrega.id }))
   ].sort((a, b) => (Date.parse(b.f) || 0) - (Date.parse(a.f) || 0)).slice(0, 5);
   const actividad = panel('Actividad reciente', 'reloj', eventos.length
     ? `<ul class="lista-simple">${eventos.map(v => `<li><span class="cuadro ${v.tono}">${ico(v.i, 'p')}</span><a class="texto" href="#alumno/${esc(v.id)}/historial"><b>${esc(v.quien)}</b> · ${esc(v.que)}${v.extra ? `<small>${esc(v.extra)}</small>` : ''}</a><span class="suave">${esc(cuando(v.f))}</span></li>`).join('')}</ul>`
@@ -301,7 +298,7 @@ VISTAS.clases = async () => {
     const seccion = h(`<section class="panel"><div class="panel-cab"><h2>${ico('birrete', 'g')}${esc(c.nombre)}</h2><span class="suave">${esc(g?.curso || '')}</span></div>
       <p class="suave">${plural(alumnos.length, 'alumno', 'alumnos')} · ${plural(entregas.filter(e => e.corr).length, 'trabajo corregido', 'trabajos corregidos')}</p>
       ${g ? '<p class="renombrar-fila"><button type="button" class="b chico" data-renombrar>Cambiar nombre</button></p>' : ''}
-      ${[...c.proyectos.values()].map(p => `<h3 style="margin:12px 0 6px"><a href="#proyectos/${esc(p.id)}">${esc(p.nombre)}</a></h3><div class="etiquetas">${p.trabajos.map(t => `<a href="#alumno/${esc(t.id)}/piezas">${esc(t.codigo)}</a>`).join('')}</div>`).join('') || '<p class="vacio">Sin entregas todavía.</p>'}</section>`);
+      ${[...c.proyectos.values()].map(p => `<h3 style="margin:12px 0 6px"><a href="#proyectos/${esc(p.id)}">${esc(p.nombre)}</a></h3><div class="etiquetas">${p.trabajos.map(t => `<a href="#alumno/${esc(t.id)}/piezas">${esc(t.quien)}</a>`).join('')}</div>`).join('') || '<p class="vacio">Sin entregas todavía.</p>'}</section>`);
     const renombrar = $('[data-renombrar]', seccion);
     if (renombrar) renombrar.onclick = () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase');
     rejilla.append(seccion);
@@ -314,10 +311,10 @@ VISTAS.clases = async () => {
 function tablaCorrecciones(corrs) {
   return listado({
     nombre: 'Correcciones', filas: corrs, porPagina: 25, pista: 'Buscar alumno o proyecto…',
-    texto: c => `${c.entrega?.codigo} ${c.entrega?.proyecto?.nombre} ${c.entrega?.clase} ${c.entrega?.nombre_archivo}`,
+    texto: c => `${c.entrega?.quien} ${c.entrega?.codigo} ${c.entrega?.proyecto?.nombre} ${c.entrega?.clase} ${c.entrega?.nombre_archivo}`,
     filtro: { nombre: 'Ver', inicial: 'actuales', opciones: [['actuales', 'Actuales'], ['graves', 'Con fallos graves'], ['dudas', 'Con dudas'], ['', 'Todas las versiones']], pasa: (c, o) => !o || (o === 'actuales' ? c.estado !== 'superada' : c.estado !== 'superada' && c[o] > 0) },
     columnas: [
-      { t: 'Alumno', valor: c => c.entrega?.codigo || '', pinta: c => `<a class="nombre" href="#correcciones/${esc(c.id)}">${esc(c.entrega?.codigo || 'Sin alumno')}</a>` },
+      { t: 'Alumno', valor: c => c.entrega?.quien || '', pinta: c => `<a class="nombre" href="#correcciones/${esc(c.id)}">${esc(c.entrega?.quien || 'Sin alumno')}</a>` },
       { t: 'Proyecto', valor: c => c.entrega?.proyecto?.nombre || '', pinta: c => `${esc(c.entrega?.proyecto?.nombre || '—')}<br><span class="suave">${esc(c.entrega?.clase || '')}</span>` },
       { t: 'Nota', valor: c => c.nota ?? -1, pinta: c => c.nota != null ? `<span class="nota-chip">${esc(nota(c.nota))}</span>` : '<span class="suave">—</span>' },
       { t: 'Fallos', valor: c => (c.graves || 0) * 10000 + (c.medios || 0) * 100 + (c.leves || 0), pinta: c => `<div class="fallos-fila">${franja(c)}<span>${esc(textoFallos(c))}${c.dudas > 0 ? ` · ${plural(Number(c.dudas), 'duda', 'dudas')}` : ''}</span></div>` },
@@ -423,10 +420,10 @@ VISTAS.analisis = async ([id]) => {
     const l = await pedirTodo(() => db.from('analisis').select('id, fecha, entrega_id, analisis_piezas(count), analisis_ensamblajes(count)').order('fecha', { ascending: false }).order('id'));
     return [cabeceraPagina('ajustes', 'Análisis', 'Lo que Inventor sacó de cada entrega.'), listado({
       nombre: 'Análisis', filas: l, pista: 'Buscar alumno, proyecto o entrega…',
-      texto: a => { const e = B.E.get(a.entrega_id); return `${e?.codigo} ${e?.proyecto?.nombre} ${e?.nombre_archivo}`; },
+      texto: a => { const e = B.E.get(a.entrega_id); return `${e?.quien} ${e?.codigo} ${e?.proyecto?.nombre} ${e?.nombre_archivo}`; },
       columnas: [
         { t: 'Proyecto', valor: a => B.E.get(a.entrega_id)?.proyecto?.nombre || '', pinta: a => `<a class="nombre" href="#analisis/${esc(a.id)}">${esc(B.E.get(a.entrega_id)?.proyecto?.nombre || 'Sin proyecto')}</a>` },
-        { t: 'Alumno', valor: a => B.E.get(a.entrega_id)?.codigo || '', pinta: a => esc(B.E.get(a.entrega_id)?.codigo || '—') },
+        { t: 'Alumno', valor: a => B.E.get(a.entrega_id)?.quien || '', pinta: a => esc(B.E.get(a.entrega_id)?.quien || '—') },
         { t: 'Entrega', clase: 'menos', pinta: a => esc(B.E.get(a.entrega_id)?.nombre_archivo || '—') },
         { t: 'Piezas', pinta: a => `${Number(a.analisis_piezas?.[0]?.count ?? 0)} · ${plural(Number(a.analisis_ensamblajes?.[0]?.count ?? 0), 'ensamblaje', 'ensamblajes')}` },
         { t: 'Fecha', valor: a => a.fecha || '', pinta: a => esc(cuando(a.fecha)) }
@@ -442,8 +439,8 @@ VISTAS.analisis = async ([id]) => {
   // un enlace viejo a algo que ya se ha borrado: se dice en palabras normales
   if (!a) return [h('<p class="vacio">Ese análisis ya no existe. <a href="#analisis">Ver todos</a></p>')];
   const e = B.E.get(a.entrega_id);
-  const out = [migas([['Análisis', '#analisis', 'ajustes'], [e?.codigo || 'Entrega', null, 'archivo']]),
-    cabeceraPagina('ajustes', `${e?.proyecto?.nombre || 'Análisis'} · ${e?.codigo || 'sin alumno'}`, `${e?.nombre_archivo || ''} · ${fecha(a.fecha)}`,
+  const out = [migas([['Análisis', '#analisis', 'ajustes'], [e?.quien || 'Entrega', null, 'archivo']]),
+    cabeceraPagina('ajustes', `${e?.proyecto?.nombre || 'Análisis'} · ${e?.quien || 'sin alumno'}`, `${e?.nombre_archivo || ''} · ${fecha(a.fecha)}`,
       e ? `<a class="b" href="#alumno/${esc(e.id)}/piezas">${ico('cubo', 'p')}Ver la corrección</a>` : null)];
   if (a.patrones?.length) out.push(panel('Se repite', 'aviso', `<ul class="md">${a.patrones.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`));
   const caja = panel(`Piezas (${piezas.length})`, 'cubo', `<div class="herramientas" style="margin-bottom:10px"><label class="buscar">${ico('buscar', 'p')}<span class="sr">Buscar pieza</span><input type="search" placeholder="Buscar pieza…" autocomplete="off"></label><label class="casilla"><input type="checkbox">Solo con avisos</label></div>`,

@@ -273,7 +273,7 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   const companeros = B.trabajos.filter(t => t.proyecto_id === e.proyecto_id);
   const i = companeros.findIndex(t => e.alumno_id ? t.alumno_id === e.alumno_id : t.id === e.id);
   const salto = (t, icono, etiqueta) => t
-    ? `<a class="b solo" href="#alumno/${esc(t.id)}/${esc(tab)}" aria-label="${etiqueta}: ${esc(t.codigo)}" title="${esc(t.codigo)}">${ico(icono)}</a>`
+    ? `<a class="b solo" href="#alumno/${esc(t.id)}/${esc(tab)}" aria-label="${etiqueta}: ${esc(t.quien)}" title="${esc(t.quien)}">${ico(icono)}</a>`
     : `<button type="button" class="b solo" disabled aria-label="${etiqueta}">${ico(icono)}</button>`;
   // A la vista solo lo de cada día (abrir en Inventor y descargar); lo demás, en «Más opciones»
   const mas = botonMas([
@@ -288,17 +288,18 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
   if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
   const calif = h(`<span class="calif-grande${d.corr?.nota == null ? ' sin' : ''}" aria-label="${d.corr?.nota != null ? `Nota: ${esc(nota(d.corr.nota))} de 10` : 'Sin nota'}">${d.corr?.nota != null ? esc(nota(d.corr.nota)) + '<small>/10</small>' : 'Sin nota'}</span>`);
-  const cab = titulo('usuario', e.codigo, `${e.clase} · ${e.proyecto?.nombre || 'Sin proyecto'}`,
+  const cab = titulo('usuario', e.quien, [e.alumno?.nombre ? e.codigo : '', e.clase, e.proyecto?.nombre || 'Sin proyecto'].filter(Boolean).join(' · '),
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
     entera, informe, mas);
   $('.texto', cab).before(calif);
+  if (e.alumno) lapiz(cab, 'Cambiar el nombre del alumno', () => cambiarNombre('alumnos', e.alumno.id, e.alumno.nombre, 'Nombre del alumno', e.codigo));
 
   const url = t => `#alumno/${e.id}/${t}`;
   const t = ['resumen', 'piezas', 'correccion', 'historial'].includes(tab) ? tab : 'piezas';
   const barra = pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['piezas', 'Piezas', 'cubo', url('piezas')], ['correccion', 'Corrección', 'ok', url('correccion')], ['historial', 'Historial', 'historial', url('historial')]], t);
   const cuerpo = t === 'resumen' ? pestanaResumen(e, d) : t === 'correccion' ? pestanaCorreccion(e, d) : t === 'historial' ? await pestanaHistorial(B, e) : pestanaPiezas(e, d, archivo);
 
-  const out = [migas([['Clases', '#clases'], [e.clase, '#clases'], [e.proyecto?.nombre || 'Sin proyecto', '#proyectos/' + e.proyecto_id, 'capas'], [e.codigo]])];
+  const out = [migas([['Clases', '#clases'], [e.clase, '#clases'], [e.proyecto?.nombre || 'Sin proyecto', '#proyectos/' + e.proyecto_id, 'capas'], [e.quien]])];
   if (corrId && d.corr && e.corr && d.corr.id !== e.corr.id) out.push(h(`<p class="alerta">${ico('historial')}<span>Estás viendo una versión anterior de la corrección. <a href="${url('correccion')}">Ver la actual</a></span></p>`));
   if (t === 'piezas') {
     // como en el diseño: la cabecera y las pestañas van sobre la tabla, y el detalle sube hasta arriba

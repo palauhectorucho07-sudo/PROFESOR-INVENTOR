@@ -528,3 +528,7 @@ details.pliegue > :not(summary) { margin: 8px 0; }
 .prog { padding: 4px 0 8px; }
 @media (prefers-reduced-motion: reduce) { .barra-p i, .barra-p.esperando i { transition: none; animation: none; } }
 @media (max-width: 640px) { .actividad { left: 16px; right: 16px; width: auto; bottom: 16px; } }
+
+/* Lápiz para cambiar el nombre, junto al título */
+.titulo h1 .lapiz { vertical-align: middle; margin-left: 6px; color: var(--suave); }
+@media (hover: hover) and (pointer: fine) { .titulo h1 .lapiz { opacity: .55; transition: opacity .15s ease; } .titulo:hover h1 .lapiz, .titulo h1 .lapiz:focus-visible { opacity: 1; } }

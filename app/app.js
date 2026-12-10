@@ -82,7 +82,7 @@ function abrirBuscador() {
     const B = await base();
     const tiene = s => String(s || '').toLowerCase().includes(q);
     const grupos = [
-      ['Alumnos', B.trabajos.filter(t => tiene(t.codigo) || (q && tiene(t.nombre_archivo))).map(t => ({ href: `#alumno/${t.id}/piezas`, i: 'usuario', t: t.codigo, s: `${t.clase} · ${t.proyecto?.nombre || ''}` }))],
+      ['Alumnos', B.trabajos.filter(t => tiene(t.codigo) || tiene(t.quien) || (q && tiene(t.nombre_archivo))).map(t => ({ href: `#alumno/${t.id}/piezas`, i: 'usuario', t: t.quien, s: `${t.clase} · ${t.proyecto?.nombre || ''}` }))],
       ['Proyectos', B.proyectos.filter(p => tiene(p.nombre) || (q && tiene(p.se_reconoce_por))).map(p => ({ href: '#proyectos/' + p.id, i: 'capas', t: p.nombre, s: p.se_reconoce_por }))],
       ['Clases', B.grupos.filter(g => tiene(g.nombre)).map(g => ({ href: '#clases', i: 'birrete', t: g.nombre, s: g.curso }))]
     ];
@@ -90,7 +90,7 @@ function abrirBuscador() {
       const piezas = await pedir(db.from('analisis_piezas').select('archivo, analisis(entrega_id)').ilike('archivo', `%${q.replace(/[%_\\]/g, '\\$&')}%`).limit(15));
       grupos.push(['Piezas', piezas.map(p => ({ p, e: B.E.get(p.analisis?.entrega_id) })).filter(x => x.e).map(({ p, e }) => {
         const nombre = String(p.archivo).split(/[\\/]/).pop();
-        return { href: `#alumno/${e.id}/piezas/${encodeURIComponent(nombre)}`, i: 'cubo', t: nombre, s: `${e.codigo} · ${e.proyecto?.nombre || ''}` };
+        return { href: `#alumno/${e.id}/piezas/${encodeURIComponent(nombre)}`, i: 'cubo', t: nombre, s: `${e.quien} · ${e.proyecto?.nombre || ''}` };
       })]);
     }
     if (mio !== n) return;
