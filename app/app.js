@@ -187,6 +187,17 @@ const enMarcha = () => {
 };
 
 async function empezar(sesion) {
+  // Cuentas nuevas: hasta que quien mantiene la web la apruebe, no se puede usar (si el servidor aún no tiene
+  // la aprobación de cuentas, la función no existe y se sigue como siempre)
+  const { data: aprobada, error: eAprob } = await db.rpc('autorizada').then(r => r, () => ({}));
+  if (!eAprob && aprobada === false) {
+    $('#entrar').hidden = false;
+    modoEntrar('entrar');
+    $('#h-entrar').textContent = 'Cuenta pendiente de aprobar';
+    $('#t-entrar').textContent = 'Tu cuenta está creada, pero todavía no está aprobada. Cuando la aprueben podrás entrar con tu correo y contraseña.';
+    await db.auth.signOut().catch(() => {});
+    return;
+  }
   $('#entrar').hidden = true; $('#app').hidden = false;
   YO = { correo: sesion.user.email || '', nombre: (sesion.user.email || 'profesor').split('@')[0] };
   try {
@@ -228,7 +239,7 @@ $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d)
 let modo = 'entrar';
 const MODOS = {
   entrar: { titulo: 'Hola de nuevo', texto: 'Entra para ver tus correcciones.', boton: 'Entrar', pie: '¿No tienes cuenta?', enlace: 'Crear una cuenta' },
-  alta: { titulo: 'Crea tu cuenta', texto: 'Tus datos solo los ves tú.', boton: 'Crear cuenta', pie: '¿Ya tienes cuenta?', enlace: 'Entrar' },
+  alta: { titulo: 'Crea tu cuenta', texto: 'Tu cuenta tendrá que ser aprobada antes de poder usarla. Tus datos solo los ves tú.', boton: 'Crear cuenta', pie: '¿Ya tienes cuenta?', enlace: 'Entrar' },
   olvido: { titulo: 'Recupera el acceso', texto: 'Escribe tu correo y te enviamos un enlace para poner una contraseña nueva.', boton: 'Enviar enlace', pie: '¿Te acuerdas?', enlace: 'Entrar' },
   nueva: { titulo: 'Contraseña nueva', texto: 'Pon tu contraseña nueva.', boton: 'Guardar contraseña', pie: '¿No quieres cambiarla?', enlace: 'Salir' }
 };
@@ -258,7 +269,7 @@ const ERRORES_CUENTA = {
   'Signups not allowed for this instance': 'Ahora mismo no se pueden crear cuentas nuevas.',
   'New password should be different from the old password.': 'La contraseña nueva tiene que ser distinta de la anterior.'
 };
-const errorCuenta = m => ERRORES_CUENTA[m] || (/rate limit|too many|security purposes/i.test(m) ? 'Demasiados intentos. Espera unos minutos y vuelve a probar.' : /sending/i.test(m) ? 'No se ha podido enviar el correo. Inténtalo más tarde.' : /password/i.test(m) ? 'La contraseña no vale: usa al menos 10 caracteres, mejor una frase.' : 'No se ha podido. Revisa los datos e inténtalo otra vez.');
+const errorCuenta = m => ERRORES_CUENTA[m] || (/no esta aprobada/i.test(m) ? 'Tu cuenta todavía no está aprobada.' : /rate limit|too many|security purposes/i.test(m) ? 'Demasiados intentos. Espera unos minutos y vuelve a probar.' : /sending/i.test(m) ? 'No se ha podido enviar el correo. Inténtalo más tarde.' : /password/i.test(m) ? 'La contraseña no vale: usa al menos 10 caracteres, mejor una frase.' : 'No se ha podido. Revisa los datos e inténtalo otra vez.');
 $('#f-entrar').addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, boton = $('#b-entrar'), decir = t => { $('#e-entrar').textContent = t; };

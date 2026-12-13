@@ -163,9 +163,95 @@ async function guardarCorreccion(id, cambio) {
   await pintar(true);
 }
 
+/* ---------------- Lo que aprende la corrección de este profesor ---------------- */
+// Cada lección se guarda en la cuenta del profesor (tabla lecciones; solo la ve y la usa esa cuenta) y la IA la
+// tiene en cuenta en las correcciones siguientes. Si no se puede guardar, la corrección sigue igual.
+async function apuntarLeccion(corr, datos) {
+  const corta = (v, n) => v == null ? null : String(v).slice(0, n);
+  const fila = { proyecto_id: corr.entrega?.proyecto_id ?? null, correccion_id: corr.id, tipo: datos.tipo,
+    pieza: corta(datos.pieza, 200), fallo: corta(datos.fallo, 600), antes: corta(datos.antes, 200), despues: corta(datos.despues, 200), texto: corta(datos.texto, 4000) };
+  const { error } = await db.from('lecciones').insert(fila);
+  if (error) console.warn('No se ha guardado la lección:', error.message);
+}
+const FALLOS_DE_VERDAD = ['grave', 'medio', 'leve', 'mal', 'falta', 'sobra'];
+const listaFallos = doc => window.Correccion.analizar(doc).grupos
+  .flatMap(g => g.items.filter(i => FALLOS_DE_VERDAD.includes(i.tipo)).map(i => `- ${i.tipo}: ${g.nombre} — ${i.titulo}`)).join('\n');
+
+// Quita del texto las líneas de un fallo (las mismas que leyó Correccion.analizar). Devuelve null si no las encuentra.
+function quitarFalloDelDoc(doc, item) {
+  const norm = s => String(s).replace(/[\r️]/g, '').trim();
+  const L = String(doc || '').split('\n'), ls = (item.lineas || []).map(norm).filter(Boolean);
+  if (!ls.length) return null;
+  const i0 = L.findIndex(l => norm(l).endsWith(ls[0]));
+  if (i0 < 0) return null;
+  let fin = i0 + 1;
+  for (let k = 1; k < ls.length; k++, fin++) if (fin >= L.length || !norm(L[fin]).endsWith(ls[k])) return null;
+  L.splice(i0, fin - i0);
+  return L.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function noEsFallo(corr, doc, item, boton) {
+  const f = h(`<form class="renombrar">
+    <p>Se quitará <b>${esc(item.titulo)}</b> de esta corrección y, en los próximos trabajos, la corrección lo tendrá en cuenta.</p>
+    <label>¿Por qué no es un fallo? (opcional, ayuda a aprender)<textarea name="porque" maxlength="600" rows="3"></textarea></label>
+    <p class="suave">La nota no se recalcula sola: si hace falta, cámbiala después con «Cambiar la nota».</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Quitar el fallo</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const nuevo = quitarFalloDelDoc(doc, item);
+    if (nuevo == null) { error.textContent = 'No se ha encontrado ese fallo en el texto. Recarga la página.'; error.hidden = false; return; }
+    const campo = { grave: 'graves', medio: 'medios', leve: 'leves' }[item.tipo];
+    const cambio = { documento_md: nuevo };
+    if (campo) cambio[campo] = Math.max(0, (corr[campo] || 0) - 1);
+    enviar.disabled = true; if (boton) boton.disabled = true;
+    try {
+      await apuntarLeccion(corr, { tipo: 'no_es_fallo', pieza: item.grupo, fallo: `${item.tipo}: ${item.titulo}`, texto: f.porque.value.trim() || null });
+      await guardarCorreccion(corr.id, cambio);
+    } catch (err) { enviar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+    $('#d-aviso').close();
+    avisar('Fallo quitado. Lo tendré en cuenta en las próximas correcciones.');
+  };
+  dialogo('No es un fallo', f);
+}
+
+// Comentario del profesor: va en la cabecera de la corrección (sale en la web y en el PDF) y se aprende cómo lo explica
+function anadirComentario(corr, doc) {
+  const previo = (String(doc || '').match(/^\*\*Comentario de la profesora:\*\*\s*(.*)$/m) || [])[1] || '';
+  const f = h(`<form class="renombrar">
+    <label>Comentario para el alumno<textarea name="texto" maxlength="2000" rows="5" required></textarea></label>
+    <p class="suave">Sale en la corrección y en el PDF. Las próximas correcciones intentarán explicar las cosas como tú.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('button', f);
+  f.texto.value = previo;
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const t = f.texto.value.trim().replace(/\s*\n\s*/g, ' ');
+    if (!t) return;
+    const linea = `**Comentario de la profesora:** ${t}`;
+    const l = String(doc || '').split(/\r?\n/).filter(x => !/^\*\*Comentario de la profesora:\*\*/.test(x));
+    let corte = l.findIndex(x => /^##\s/.test(x)); if (corte < 0) corte = l.length;
+    l.splice(corte, 0, linea, '');
+    enviar.disabled = true;
+    try {
+      await apuntarLeccion(corr, { tipo: 'comentario', texto: t });
+      await guardarCorreccion(corr.id, { documento_md: l.join('\n') });
+    } catch (err) { enviar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+    $('#d-aviso').close();
+    avisar('Comentario guardado.');
+  };
+  dialogo('Comentario del profesor', f);
+  f.texto.focus();
+}
+
 function cambiarNota(corr, doc) {
   const f = h(`<form class="renombrar">
     <label>Nota sobre 10<input type="text" name="valor" inputmode="decimal" maxlength="5" required autocomplete="off"></label>
+    <label>¿Por qué la cambias? (opcional, ayuda a aprender)<textarea name="porque" maxlength="600" rows="2"></textarea></label>
     <p class="suave">Es la que saldrá en el PDF del alumno. El reparto por apartados deja de salir, porque ya no sumaría lo mismo.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
@@ -180,7 +266,10 @@ function cambiarNota(corr, doc) {
     if (!/^\d{1,2}(\.\d{1,2})?$/.test(escrito) || Number(escrito) > 10) return decir('Escribe un número del 0 al 10, por ejemplo 7,5.');
     const valor = Number(escrito), texto = `${nota(valor)} / 10 — puesta por la profesora`;
     enviar.disabled = true;
-    try { await guardarCorreccion(corr.id, { nota: valor, nota_texto: texto, documento_md: ponerNotaEnDoc(doc, `NOTA: ${texto}`) }); }
+    try {
+      if (valor !== Number(corr.nota)) await apuntarLeccion(corr, { tipo: 'nota', antes: corr.nota_texto || (corr.nota != null ? nota(corr.nota) : 'sin nota'), despues: `${nota(valor)} / 10`, texto: [f.porque.value.trim(), listaFallos(doc)].filter(Boolean).join('\nFallos que tenía la corrección:\n') });
+      await guardarCorreccion(corr.id, { nota: valor, nota_texto: texto, documento_md: ponerNotaEnDoc(doc, `NOTA: ${texto}`) });
+    }
     catch (err) { enviar.disabled = false; return decir(err.message); }
     $('#d-aviso').close();
     avisar('Nota guardada.');
@@ -195,12 +284,18 @@ function barraProfe(d) {
   const el = h(`<div class="herramientas" style="margin-bottom:14px">
     <span class="insig ${borrador ? 'aviso' : 'ok'}">${ico(borrador ? 'reloj' : 'check')}${borrador ? 'Borrador' : 'Definitiva'}</span>
     <button type="button" class="b">Cambiar la nota</button>
-    <button type="button" class="b${borrador ? ' p' : ''}">${borrador ? 'Dar por definitiva' : 'Volver a borrador'}</button></div>`);
-  const [cambiar, estado] = $$('button', el);
+    <button type="button" class="b">Añadir comentario</button>
+    <button type="button" class="b${borrador ? ' p' : ''}" title="${borrador ? 'Das por buena la corrección: se aprende para las próximas' : ''}">${borrador ? 'Está bien: dar por definitiva' : 'Volver a borrador'}</button></div>`);
+  const [cambiar, comentar, estado] = $$('button', el);
   cambiar.onclick = () => cambiarNota(d.corr, d.doc);
+  comentar.onclick = () => anadirComentario(d.corr, d.doc);
   estado.onclick = async () => {
     estado.disabled = true;
-    try { await guardarCorreccion(d.corr.id, { estado: borrador ? 'revisada' : 'borrador' }); avisar(borrador ? 'Corrección definitiva.' : 'Vuelve a ser un borrador.'); }
+    try {
+      if (borrador) await apuntarLeccion(d.corr, { tipo: 'correcta', despues: d.corr.nota_texto || (d.corr.nota != null ? `${nota(d.corr.nota)} / 10` : null), texto: listaFallos(d.doc) || 'Sin fallos.' });
+      await guardarCorreccion(d.corr.id, { estado: borrador ? 'revisada' : 'borrador' });
+      avisar(borrador ? 'Corrección definitiva. La tendré en cuenta para las próximas.' : 'Vuelve a ser un borrador.');
+    }
     catch (err) { estado.disabled = false; fallo('Guardar la corrección', err); }
   };
   return el;
@@ -239,7 +334,8 @@ function pestanaCorreccion(e, d) {
   const barra = barraProfe(d);
   if (barra) p.append(barra);
   p.append(vista);
-  window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, abrir: (pieza, b) => abrirEnInventor(e, pieza, b) });
+  window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, abrir: (pieza, b) => abrirEnInventor(e, pieza, b),
+    noEsFallo: d.corr.estado === 'superada' ? null : (item, b) => noEsFallo(d.corr, d.doc, item, b) });
   // Al final, la corrección en PDF para dársela al alumno
   const fin = h(`<div class="herramientas" style="margin-top:18px"><button type="button" class="b p grande">${ico('descargar', 'p')}Descargar corrección (PDF)</button><span class="suave">Para dársela al alumno.</span></div>`);
   $('button', fin).onclick = () => descargarCorreccion(e, d.corr, d.doc, $('button', fin));
@@ -288,7 +384,7 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
   if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
   const calif = h(`<span class="calif-grande${d.corr?.nota == null ? ' sin' : ''}" aria-label="${d.corr?.nota != null ? `Nota: ${esc(nota(d.corr.nota))} de 10` : 'Sin nota'}">${d.corr?.nota != null ? esc(nota(d.corr.nota)) + '<small>/10</small>' : 'Sin nota'}</span>`);
-  const cab = titulo('usuario', e.quien, [e.alumno?.nombre ? e.codigo : '', e.clase, e.proyecto?.nombre || 'Sin proyecto'].filter(Boolean).join(' · '),
+  const cab = titulo('usuario', e.quien, [e.quien !== e.codigo ? e.codigo : '', e.clase, e.proyecto?.nombre || 'Sin proyecto'].filter(Boolean).join(' · '),
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
     entera, informe, mas);
   $('.texto', cab).before(calif);

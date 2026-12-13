@@ -407,7 +407,12 @@ VISTAS.ajustes = async () => {
   $('input', modo).checked = temaOscuro();
   $('input', modo).onchange = e => ponerTema(e.target.checked);
   apariencia.append(modo);
-  return [cabeceraPagina('ajustes', 'Ajustes', 'Tu cuenta y la aplicación.'), cuenta, apariencia,
+  // Consumo de la nota con IA (si el servidor ya tiene el control de consumo; si no, no se enseña nada)
+  const { data: ia } = await db.rpc('mi_consumo_ia').then(r => r, () => ({}));
+  const consumo = ia ? panel('Nota redactada con IA', 'info', `<p>Hoy: <b>${esc(ia.hoy)}</b> de ${esc(ia.tope_dia)} · Este mes: <b>${esc(ia.mes)}</b></p>
+    ${!ia.activa || ia.agotado ? '<p class="error">La IA no está disponible ahora mismo. La nota por reglas sigue funcionando igual.</p>' : ia.aviso ? '<p class="suave">Aviso: la web está cerca de su límite de gasto en IA de este mes. Si se agota, la nota seguirá saliendo por reglas.</p>' : ''}
+    <p class="suave">La IA solo redacta la explicación; la nota la calculan siempre las reglas.</p>`) : null;
+  return [cabeceraPagina('ajustes', 'Ajustes', 'Tu cuenta y la aplicación.'), cuenta, apariencia, ...(consumo ? [consumo] : []),
     panel('PC con Inventor', 'ajustes', `<p>${pc.vivo ? `<span class="insig ok">${ico('check')}Encendido</span> ${esc(pc.nombre)} está cogiendo trabajos.` : `<span class="insig gris">${ico('reloj')}Apagado</span> ${pc.ultimo ? 'Visto por última vez: ' + esc(hora(pc.ultimo)) : 'Todavía no se ha conectado ninguno.'}`}</p>
       <p class="suave">Consultar las correcciones no necesita el PC. Analizar una entrega nueva sí.</p>`),
     panel('Más', 'rejilla', `<ul class="lista-simple"><li><span class="texto"><b>Análisis automático</b><small>Lo que Inventor sacó de cada entrega.</small></span><a class="b chico" href="#analisis">Abrir</a></li><li><span class="texto"><b>Trabajos del PC</b><small>Lo que está esperando, en marcha o terminado.</small></span><a class="b chico" href="#trabajos">Abrir</a></li></ul>`)];

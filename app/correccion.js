@@ -102,7 +102,7 @@ window.Correccion = (() => {
       cabecera = null;
     }
 
-    for (const g of r.grupos) g.items = g.items.map(i => ({ ...partir(i), tipo: i.tipo })).filter(i => i.titulo);
+    for (const g of r.grupos) g.items = g.items.map(i => ({ ...partir(i), tipo: i.tipo, lineas: i.lineas })).filter(i => i.titulo);
     r.grupos = r.grupos.filter(g => g.items.length || g.bien.length);
     r.tablas = r.tablas.map(t => ({ nombre: t.nombre, md: t.lineas.join('\n').trim() })).filter(t => t.md);
     const nota = r.meta.join(' ').match(/NOTA[^:]{0,12}:\s*\**\s*(\d{1,2}(?:[.,]\d+)?)/i);
@@ -229,6 +229,12 @@ window.Correccion = (() => {
       if (op.abrir && !/repiten|faltan|duda|patrones|global|general|autocomprobaci/i.test(i.grupo)) {
         const b = h('<button type="button" class="cx-inventor">Abrir en Inventor</button>');
         b.onclick = () => op.abrir(i.grupo.replace(/\s*\(p[aá]g[^)]*\)/i, '').replace(/^Ensamblaje:\s*/i, ''), b);
+        c.append(b);
+      }
+      // El profesor dice que no es un fallo: se quita de la corrección y su cuenta lo aprende
+      if (op.noEsFallo && ['grave', 'medio', 'leve', 'mal', 'falta', 'sobra'].includes(i.tipo)) {
+        const b = h('<button type="button" class="cx-inventor">No es un fallo</button>');
+        b.onclick = () => op.noEsFallo(i, b);
         c.append(b);
       }
       return c;

@@ -28,7 +28,7 @@ function textoError(e, defecto) {
 function verPrivacidad() {
   dialogo('Tus datos y la privacidad', h(`<div class="md">
     <p><b>Qué se guarda.</b> Tu correo y tu nombre, los proyectos que crees (nombre, planos, rúbrica y modelo de referencia), los nombres que pongas a tus alumnos, las entregas que subas y las correcciones con sus notas.</p>
-    <p><b>Los alumnos.</b> Cada alumno tiene un código (A001, A002…). Si le pones nombre en la web, ese nombre se guarda con tu cuenta y solo lo ves tú; si no, se ve solo el código. La lista del ordenador con Inventor no se sube.</p>
+    <p><b>Los alumnos.</b> Cada alumno tiene un código (A001, A002…). Si le pones nombre en la web, se guarda con tu cuenta y solo lo ves tú (en cualquier ordenador o móvil donde entres); si no, se ve solo el código. La lista del ordenador con Inventor no se sube. Ojo: el .zip que subes es el que entregó el alumno, y puede llevar su nombre en los nombres de archivo o en los datos de las piezas.</p>
     <p><b>Quién lo ve.</b> Solo tú. Cada cuenta tiene su parte separada y nadie más puede leer, cambiar ni descargar tus archivos. No hay anuncios y no se comparte nada con nadie, salvo lo que se explica en el siguiente punto.</p>
     <p><b>Notas explicadas con IA.</b> Para explicar mejor los fallos, el texto de la corrección (sin nombres de alumnos) se envía a Claude, de Anthropic, a través de un servidor de Supabase. No se envían tus archivos, ni los nombres de los alumnos, ni tu correo. Si falla o no hay saldo, la nota se hace sin IA.</p>
     <p><b>Dónde está.</b> En un servidor de Supabase en Fráncfort (Unión Europea), con la conexión cifrada.</p>

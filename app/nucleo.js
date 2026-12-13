@@ -157,6 +157,22 @@ function markdown(src) {
 }
 
 /* ---------------- Datos ---------------- */
+// Nombres de los alumnos: se guardan con la cuenta (tabla alumnos, columna nombre). Solo los ve la dueña de la cuenta
+// (seguridad por filas): otra profesora no ve nada. Se pueden cargar todos de golpe desde alumnos_codigos.csv del PC.
+async function nombresDesdeCsv(archivo, alumnos) {
+  const txt = (await archivo.text()).replace(/^\uFEFF/, '');
+  const porCodigo = new Map();
+  for (const l of txt.split(/\r?\n/).slice(1)) {
+    const c = l.split(/[;,]/).map(x => x.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
+    if (c[0] && c[1]) porCodigo.set(c[0].toUpperCase(), c[1].replace(/\s+/g, ' ').slice(0, 80));
+  }
+  let n = 0;
+  for (const a of alumnos) {
+    const nom = porCodigo.get(String(a.codigo || '').toUpperCase());
+    if (nom && nom !== a.nombre) { const { error } = await db.from('alumnos').update({ nombre: nom }).eq('id', a.id); if (!error) n++; }
+  }
+  return n;
+}
 // Lo que se ve de un alumno: su nombre si se lo has puesto; si no, su código (A001)
 const quienEs = a => a?.nombre || a?.codigo || 'Sin código';
 let _base = null, _leido = 0;
@@ -195,9 +211,10 @@ async function base(forzar) {
 function cambiarNombre(tabla, id, actual, que, codigo) {
   const alumno = tabla === 'alumnos';
   const f = h(`<form class="renombrar"><p class="suave">${alumno
-      ? `Se guarda con tu cuenta y lo verás en todas partes. Su código sigue siendo <b>${esc(codigo || '')}</b>: déjalo vacío para ver solo el código.`
+      ? `Se guarda con tu cuenta: lo ves en cualquier ordenador o móvil donde entres, y nadie más lo ve. Su código sigue siendo <b>${esc(codigo || '')}</b>: déjalo vacío para ver solo el código.`
       : 'Solo cambia cómo se llama aquí, en la web. En tu ordenador sigue igual.'}</p>
     <label>Nombre<input type="text" name="nombre" maxlength="80" autocomplete="off" spellcheck="false"></label>
+    ${alumno ? '<label class="suave">O cargar todos desde <b>alumnos_codigos.csv</b> (se guardan con tu cuenta)<input type="file" name="csv" accept=".csv,text/csv"></label>' : ''}
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [guardar, cancelar] = $$('button', f);
@@ -205,6 +222,12 @@ function cambiarNombre(tabla, id, actual, que, codigo) {
   f.nombre.value = actual || '';
   if (alumno) f.nombre.placeholder = 'Nombre y apellidos';
   cancelar.onclick = () => $('#d-aviso').close();
+  if (alumno) f.csv.onchange = async () => {
+    const a = f.csv.files[0]; if (!a) return;
+    const n = await nombresDesdeCsv(a, (await base()).alumnos);
+    $('#d-aviso').close(); await base(true); await pintar(true);
+    avisar(n ? `Nombres cargados: ${n}.` : 'El archivo no tiene ningún código de tus alumnos.');
+  };
   f.onsubmit = async ev => {
     ev.preventDefault();
     const nuevo = f.nombre.value.trim().replace(/\s+/g, ' ');
@@ -241,14 +264,23 @@ async function estadoPC() {
 
 // Criterios y errores aprendidos, de más reciente a más antiguo
 async function aprendizajes() {
-  const [criterios, errores] = await Promise.all([
+  const [criterios, errores, lecciones] = await Promise.all([
     pedir(db.from('criterios').select('id, proyecto_id, fecha, texto, aplica_a, orden').order('orden')),
-    pedir(db.from('catalogo_errores').select('id, proyecto_id, pieza, error, como_arreglar, gravedad_habitual, ultimo_previo, veces_previas, orden').order('orden'))
+    pedir(db.from('catalogo_errores').select('id, proyecto_id, pieza, error, como_arreglar, gravedad_habitual, ultimo_previo, veces_previas, orden').order('orden')),
+    // lo que ha enseñado el profesor desde la web (si el servidor aún no tiene la tabla, no sale nada)
+    db.from('lecciones').select('id, proyecto_id, tipo, pieza, fallo, antes, despues, texto, creado').order('creado', { ascending: false }).limit(300).then(r => r.data || [], () => [])
   ]);
   const plano = s => String(s || '').replace(/\*\*|`/g, '').trim();
+  const LEC = {
+    correcta: l => ['Corrección dada por buena', `Nota ${plano(l.despues) || 'sin nota'}.`],
+    nota: l => [`Nota cambiada: ${plano(l.antes)} → ${plano(l.despues)}`, plano(l.texto).split('\nFallos que tenía')[0]],
+    no_es_fallo: l => [`No es un fallo: ${plano(l.fallo).replace(/^\w+:\s*/, '')}`, plano(l.texto)],
+    comentario: l => ['Cómo lo explica el profesor', plano(l.texto)]
+  };
   const lista = [
     ...criterios.map(c => ({ tipo: c.proyecto_id ? 'proyecto' : 'profesor', clase: 'Criterio', titulo: plano(c.texto).split(/(?<=[.:])\s/)[0], texto: plano(c.texto), proyecto_id: c.proyecto_id, fecha: c.fecha })),
-    ...errores.map(e => ({ tipo: e.proyecto_id ? 'proyecto' : 'inventor', clase: 'Error aprendido', titulo: plano(e.error), texto: plano(e.como_arreglar), pieza: e.pieza, proyecto_id: e.proyecto_id, fecha: e.ultimo_previo, gravedad: e.gravedad_habitual }))
+    ...errores.map(e => ({ tipo: e.proyecto_id ? 'proyecto' : 'inventor', clase: 'Error aprendido', titulo: plano(e.error), texto: plano(e.como_arreglar), pieza: e.pieza, proyecto_id: e.proyecto_id, fecha: e.ultimo_previo, gravedad: e.gravedad_habitual })),
+    ...lecciones.filter(l => LEC[l.tipo]).map(l => { const [titulo, texto] = LEC[l.tipo](l); return { tipo: 'profesor', clase: 'Criterio', titulo, texto, pieza: l.pieza, proyecto_id: l.proyecto_id, fecha: l.creado }; })
   ];
   const t = f => { const x = Date.parse(f); return Number.isNaN(x) ? 0 : x; };
   return lista.sort((a, b) => t(b.fecha) - t(a.fecha));
