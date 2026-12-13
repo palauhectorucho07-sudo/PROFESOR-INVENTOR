@@ -247,6 +247,50 @@ function cambiarNombre(tabla, id, actual, que, codigo) {
   f.nombre.focus(); f.nombre.select();
 }
 
+// Entrega subida sin alumno: se le crea uno con el siguiente código libre (W001…) y se le pone el nombre
+async function nombrarAlumnoDeEntrega(e) {
+  const B = await base();
+  const codigo = siguienteCodigoWeb(B.alumnos);
+  const { data: a, error } = await db.from('alumnos').insert({ codigo }).select('id, codigo').single();
+  if (error) return fallo('Poner nombre al alumno', new Error('No se ha podido crear el alumno. Inténtalo otra vez.'));
+  const { error: e2 } = await db.from('entregas').update({ alumno_id: a.id }).eq('id', e.id);
+  if (e2) {
+    await db.from('alumnos').delete().eq('id', a.id).then(() => {}, () => {});
+    return fallo('Poner nombre al alumno', new Error('No se ha podido asignar el alumno a esta entrega.'));
+  }
+  await base(true);
+  cambiarNombre('alumnos', a.id, '', 'Nombre del alumno', codigo);
+}
+
+// El nombre de tu cuenta (sale arriba y en el saludo). Solo cambia tu perfil, no el correo.
+function cambiarMiNombre() {
+  const f = h(`<form class="renombrar"><label>Tu nombre<input type="text" name="nombre" maxlength="80" required autocomplete="name" spellcheck="false"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [guardar, cancelar] = $$('button', f);
+  f.nombre.value = YO.nombre || '';
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const nuevo = f.nombre.value.trim().replace(/\s+/g, ' ');
+    if (!nuevo) return;
+    guardar.disabled = true;
+    const { data: { user } } = await db.auth.getUser();
+    const { data: fila, error: e } = await db.from('perfiles').update({ nombre: nuevo }).eq('id', user.id).select('id');   // el perfil lo crea el servidor al dar de alta la cuenta
+    guardar.disabled = false;
+    if (e || !fila?.length) { error.textContent = 'No se ha podido guardar. Inténtalo otra vez.'; error.hidden = false; return; }
+    YO.nombre = nuevo;
+    $('#quien').textContent = nuevo;
+    const trozos = nuevo.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
+    $('#iniciales').textContent = ((trozos[0]?.[0] || 'P') + (trozos[1]?.[0] || trozos[0]?.[1] || '')).toUpperCase();
+    $('#d-aviso').close();
+    await pintar(true);
+    avisar('Nombre guardado.');
+  };
+  dialogo('Cambiar tu nombre', f);
+  f.nombre.focus(); f.nombre.select();
+}
+
 // Lápiz junto al título de la página para cambiar el nombre
 function lapiz(cab, etiqueta, fn) {
   const b = h(`<button type="button" class="b solo chico plano lapiz" aria-label="${esc(etiqueta)}" title="${esc(etiqueta)}">${ico('lapiz', 'p')}</button>`);

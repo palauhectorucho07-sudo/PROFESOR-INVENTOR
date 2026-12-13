@@ -375,6 +375,7 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   const mas = botonMas([
     // solo las subidas desde la web: su .zip está guardado y el PC puede cogerlo otra vez
     ...(e.ruta_almacen && e.proyecto ? [{ t: 'Volver a corregir', i: 'rotar', fn: () => volverACorregir(e) }] : []),
+    { t: e.alumno ? 'Cambiar el nombre del alumno' : 'Ponerle nombre al alumno', i: 'lapiz', fn: () => e.alumno ? cambiarNombre('alumnos', e.alumno.id, e.alumno.nombre, 'Nombre del alumno', e.codigo) : nombrarAlumnoDeEntrega(e) },
     { t: 'Ver en el proyecto', i: 'capas', href: '#proyectos/' + e.proyecto_id },
     ...(d.analisisId ? [{ t: 'Ver el análisis automático', i: 'barras', href: '#analisis/' + d.analisisId }] : []),
     ...(d.corr ? [{ t: 'Descargar el texto (.md)', i: 'descargar', fn: () => descargar(`CORRECCION_${e.codigo}_${d.corr.fecha || ''}.md`, d.doc) }] : [])
@@ -389,6 +390,7 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
     entera, informe, mas);
   $('.texto', cab).before(calif);
   if (e.alumno) lapiz(cab, 'Cambiar el nombre del alumno', () => cambiarNombre('alumnos', e.alumno.id, e.alumno.nombre, 'Nombre del alumno', e.codigo));
+  else lapiz(cab, 'Ponerle nombre al alumno', () => nombrarAlumnoDeEntrega(e));
 
   const url = t => `#alumno/${e.id}/${t}`;
   const t = ['resumen', 'piezas', 'correccion', 'historial'].includes(tab) ? tab : 'piezas';

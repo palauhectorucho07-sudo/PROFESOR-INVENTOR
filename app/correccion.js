@@ -20,7 +20,7 @@ window.Correccion = (() => {
     const grupo = () => {
       const nombre = bloque || h3 || h2 || 'General';
       let g = r.grupos.find(x => x.nombre === nombre);
-      if (!g) { g = { nombre, items: [], bien: [] }; r.grupos.push(g); }
+      if (!g) { g = { nombre, items: [], bien: [], clase: /normaliz/i.test(h2) ? 'norma' : null }; r.grupos.push(g); }
       return g;
     };
     const nuevo = (tipo, texto) => { actual = { tipo, lineas: texto ? [texto] : [] }; grupo().items.push(actual); };
@@ -41,7 +41,7 @@ window.Correccion = (() => {
           seccion = /qu[eé] tiene que hacer/i.test(t) ? 'tareas'
             : /medidas sin revisar/i.test(t) ? 'sinrevisar'   // antes que «sin fallos»: estas NO están dadas por buenas
             : /plano\s*(→|->)|tabla de la clase|^piezas \(la/i.test(t) ? 'tabla'
-              : /sin fallos|piezas bien/i.test(t) ? 'bien'
+              : /sin fallos|piezas bien|normalizadas bien/i.test(t) ? 'bien'
                 : /^(⚠\s*)?(dudas|por comprobar)/i.test(t) ? 'dudas' : 'fallos';
         } else h3 = t;
         continue;
@@ -49,7 +49,17 @@ window.Correccion = (() => {
       if (seccion === 'intro') { if (l.trim()) r.meta.push(l); continue; }
       if (seccion === 'tabla') { tablaDe().lineas.push(l); continue; }
       if (/^\s*\|/.test(l)) { tablaDe().lineas.push(l); actual = null; continue; }
-      if (seccion === 'bien') { if (l.trim()) r.bien.push(corta(l)); continue; }
+      if (seccion === 'bien') {
+        if (!l.trim()) continue;
+        r.bien.push(corta(l));
+        // «A, B, C» (lista de piezas que están bien): cada una sale también en su sitio, en verde
+        const nombres = corta(l).split(/,\s+/).map(limpio).filter(Boolean);
+        if (/piezas bien|normalizadas bien/i.test(h2) && nombres.every(n => n.length <= 90 && !/[.:!?]$/.test(n))) {
+          for (const p of nombres) { bloque = p; grupo().bien.push('Sin fallos'); }
+          bloque = '';
+        }
+        continue;
+      }
       if (seccion === 'sinrevisar') {   // «A, B, C»: un aviso en cada pieza
         for (const p of corta(l).split(/,\s+/).map(limpio).filter(Boolean)) { bloque = p; nuevo('duda', 'No se ven fallos, pero las medidas no se han podido revisar'); }
         bloque = ''; actual = null; continue;
@@ -176,6 +186,7 @@ window.Correccion = (() => {
         b.setAttribute('aria-pressed', filtro.has(t));
         posicion = 0;
         if (vista !== 'uno') vista = 'fallos';
+        dentro = null;
         mostrar();
       };
       contadores.append(b);
@@ -200,7 +211,7 @@ window.Correccion = (() => {
     const lista = [];
     if (items.length) lista.push(['fallos', 'Fallos'], ['uno', 'Uno a uno']);
     if (d.tareas.length) lista.push(['tareas', 'Qué hacer']);
-    if (d.bien.length || d.grupos.some(g => g.bien.length)) lista.push(['bien', 'Lo que está bien']);
+    if (d.bien.length || d.grupos.some(g => g.bien.some(b => b !== 'Sin fallos'))) lista.push(['bien', 'Lo que está bien']);
     if (d.tablas.length) lista.push(['tablas', 'Piezas']);
     lista.push(['doc', 'Documento entero']);
     for (const [v, n] of lista) {
@@ -265,40 +276,173 @@ window.Correccion = (() => {
       return el;
     }
 
+    /* ---- Fallos ordenados por Piezas / Ensamblajes / Planos / Normalizadas, y ficha visual al entrar ---- */
+    const SECCIONES = [
+      ['todo', 'Todo el trabajo', 'Lo que pasa en todo el proyecto', '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>'],
+      ['pieza', 'Piezas', 'Cada pieza (.ipt)', '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>'],
+      ['ensamblaje', 'Ensamblajes', 'Cómo están montadas las piezas (.iam)', '<path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>'],
+      ['plano', 'Planos', 'Los dibujos (.idw / .dwg)', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'],
+      ['norma', 'Normalizadas', 'Tornillos, tuercas, arandelas, rodamientos… (DIN, ISO). Están bien si son las que pide el plano', '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>']
+    ];
+    const NORMA = /\b(DIN|ISO|EN|UNE|ASME|ANSI)\s?-?\d{2,5}\b|\b(SKF|INA|FAG)\b|Comerciales|Centro de contenido|Content Center|\b(tornillo|tuerca|arandela|rodamiento|chaveta|pasador|remache|esp[aá]rrago|anillo de retenci[oó]n|circlip|prisionero)s?\b/i;
+    const clasePorTexto = t => /ensambl|restricci|uni[oó]n|uniones|montaje|\.iam\b/i.test(t) ? 'ensamblaje'
+      : /\bplanos?\b|cajet[ií]n|\bvistas?\b|\.idw\b|\.dwg\b/i.test(t) ? 'plano'
+        : NORMA.test(t) ? 'norma' : null;
+    function claseDe(nombre) {
+      const n = String(nombre || '');
+      if (/normalizad/i.test(n)) return 'norma';
+      if (/\.(ipt|iam|idw|dwg)\b/i.test(n) || !/todo el proyecto|afecta a todo|^general$|global|se repiten|repetid|faltan|patrones|por comprobar|dudas|autocomprobaci/i.test(n)) {
+        if (/\b(DIN|ISO|EN|UNE|ASME|ANSI)\s?-?\d{2,5}\b|\b(SKF|INA|FAG)\b|Comerciales|Centro de contenido|Content Center/i.test(n)) return 'norma';
+        if (/\.(idw|dwg)\b|^planos?\b|cajet[ií]n/i.test(n)) return 'plano';
+        if (/\.iam\b|^ensamblaje|subconjunto|subensamblaje|\bconjunto\b|soldad/i.test(n)) return 'ensamblaje';
+        return 'pieza';
+      }
+      return 'todo';
+    }
+    // Cada apartado (pieza) con su clase; lo de «todo el trabajo» se reparte por lo que dice cada fallo
+    const fichas = [];
+    for (const g of d.grupos) {
+      const c = g.clase || claseDe(g.nombre);
+      if (c !== 'todo') { fichas.push({ clave: c + '|' + g.nombre, clase: c, nombre: g.nombre, items: g.items, bien: g.bien.filter(b => b !== 'Sin fallos' || !g.items.length) }); continue; }
+      const porClase = {};
+      for (const i of g.items) (porClase[clasePorTexto(i.titulo) || 'todo'] ||= []).push(i);
+      for (const [k, its] of Object.entries(porClase)) fichas.push({ clave: k + '|' + g.nombre, clase: k, nombre: k === 'todo' ? g.nombre : `${g.nombre} (afecta a todos)`, items: its, bien: k === 'todo' ? g.bien : [] });
+      if (!g.items.length && g.bien.length) fichas.push({ clave: 'todo|' + g.nombre, clase: 'todo', nombre: g.nombre, items: [], bien: g.bien });
+    }
+    const natural = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true, sensitivity: 'base' });
+    const RANGO = { grave: 3, mal: 3, falta: 3, medio: 2, sobra: 1, leve: 1, duda: 0, nota: 0 };
+    const peor = its => its.reduce((p, i) => RANGO[i.tipo] > RANGO[p] ? i.tipo : p, its[0]?.tipo || 'nota');
+    let dentro = null;   // clave de la ficha en la que ha entrado el profesor
+
+    // Medidas del fallo: «30 mm, el plano pide 32», «M6 en vez de M8», «chaflán de 2 mm en vez de 1»
+    function medidasDe(i) {
+      const t = [i.titulo, i.resto, i.pasa].join(' ').replace(/\*\*|`/g, '');
+      const m = t.match(/(Ø|⌀|M|R)?\s?(\d+(?:[.,]\d+)?)\s*(mm|°|grados)?[^.\d\n]{0,40}?(?:el plano pide|plano pide|pide|deber[ií]a ser|debe ser|en vez de|en lugar de|plano:)\s*(?:un|una|de)?\s*(Ø|⌀|M|R)?\s?(\d+(?:[.,]\d+)?)\s*(mm|°|grados)?/i);
+      if (!m) return null;
+      const alumno = Number(m[2].replace(',', '.')), plano = Number(m[5].replace(',', '.'));
+      if (!(alumno > 0 && plano > 0) || alumno === plano || Math.max(alumno, plano) / Math.min(alumno, plano) > 50) return null;
+      const pre = (m[1] || m[4] || '').replace('⌀', 'Ø'), uni = (m[3] || m[6] || (pre === 'M' ? '' : 'mm')).replace('grados', '°');
+      return { alumno, plano, pre, uni };
+    }
+    function visual(i) {
+      const v = h('<div class="cx-visual"></div>');
+      const nivel = RANGO[i.tipo] || 0;
+      v.append(h(`<div class="cx-medidor" aria-label="Gravedad: ${TIPOS[i.tipo].n}"><i class="${nivel >= 1 ? 'si' : ''}"></i><i class="${nivel >= 2 ? 'si' : ''}"></i><i class="${nivel >= 3 ? 'si' : ''}"></i><span>${nivel >= 3 ? 'Resta mucho' : nivel === 2 ? 'Resta algo' : nivel === 1 ? 'Resta poco' : 'No resta'}</span></div>`));
+      const m = medidasDe(i);
+      if (m) {
+        const max = Math.max(m.alumno, m.plano), f = n => `${m.pre}${String(n).replace('.', ',')}${m.uni ? ' ' + m.uni : ''}`;
+        const dif = Math.round((m.alumno - m.plano) * 100) / 100;
+        const cmp = h(`<div class="cx-comparar">
+          <div><span>Plano</span><b class="cx-bar ok" style="--w:${(100 * m.plano / max).toFixed(1)}%"></b><em></em></div>
+          <div><span>Alumno</span><b class="cx-bar mal" style="--w:${(100 * m.alumno / max).toFixed(1)}%"></b><em></em></div>
+          <p></p></div>`);
+        const [e1, e2] = cmp.querySelectorAll('em');
+        texto(e1, f(m.plano)); texto(e2, f(m.alumno));
+        texto(cmp.querySelector('p'), `${dif > 0 ? 'Le sobran' : 'Le faltan'} ${String(Math.abs(dif)).replace('.', ',')}${m.uni ? ' ' + m.uni : ''}${m.pre === 'M' ? ' de métrica' : ''}`);
+        v.append(cmp);
+      } else if (i.tipo === 'falta') v.append(h('<div class="cx-icono-grande" aria-hidden="true">∅</div>'));
+      return v;
+    }
+    function fichaFallo(i, f) {
+      const t = TIPOS[i.tipo];
+      const el = h(`<article class="cx-fallo" style="--c:${t.c}"><div class="cx-fallo-cab"><span class="cx-sello"></span><h5></h5></div></article>`);
+      texto(el.querySelector('.cx-sello'), t.n);
+      texto(el.querySelector('h5'), i.titulo);
+      el.classList.toggle('hecho', hechos.has(i.id));
+      el.append(visual(i));
+      if (i.resto) el.append(h(`<div class="md cx-resto">${md(i.resto)}</div>`));
+      const pasos = [['pasa', 'Qué pasa', '?'], ['donde', 'Dónde verlo', '⌕'], ['arreglo', 'Cómo arreglarlo', '✓']].filter(([k]) => i[k]);
+      if (pasos.length) {
+        const ol = h('<ol class="cx-pasos3"></ol>');
+        pasos.forEach(([k, n, s], x) => ol.append(h(`<li class="cx-${k}"><span class="cx-num" aria-hidden="true">${x + 1}</span><div><b>${n}</b><div class="md">${md(i[k])}</div></div></li>`)));
+        el.append(ol);
+      }
+      const acciones = h('<div class="cx-acciones"></div>');
+      if (op.abrir && f.clase !== 'todo') {
+        const b = h('<button type="button" class="cx-inventor">Abrir en Inventor</button>');
+        b.onclick = () => op.abrir(f.nombre.replace(/\s*\((p[aá]g|afecta)[^)]*\)/i, '').replace(/^Ensamblaje:\s*/i, ''), b);
+        acciones.append(b);
+      }
+      if (op.noEsFallo && ['grave', 'medio', 'leve', 'mal', 'falta', 'sobra'].includes(i.tipo)) {
+        const b = h('<button type="button" class="cx-secundario">No es un fallo</button>');
+        b.onclick = () => op.noEsFallo(i, b);
+        acciones.append(b);
+      }
+      acciones.append(casilla(i, v => el.classList.toggle('hecho', v)));
+      el.append(acciones);
+      return el;
+    }
+    function entrar(f, lista) {
+      const sec = SECCIONES.find(s => s[0] === f.clase);
+      const pos = lista.indexOf(f);
+      const caja = h(`<div class="cx-entrar"><div class="cx-entrar-cab"><button type="button" class="cx-volver">← ${sec[1]}</button><span class="cx-cuenta"></span></div><h4></h4><p class="cx-resumen-pieza"></p></div>`);
+      texto(caja.querySelector('h4'), f.nombre);
+      texto(caja.querySelector('.cx-cuenta'), `${pos + 1} de ${lista.length}`);
+      const n = t => f.items.filter(i => i.tipo === t).length;
+      texto(caja.querySelector('.cx-resumen-pieza'), f.items.length
+        ? ['grave', 'medio', 'leve', 'mal', 'falta', 'sobra', 'duda'].filter(n).map(t => `${n(t)} ${TIPOS[t].n.toLowerCase()}`).join(' · ')
+        : 'Sin fallos');
+      caja.querySelector('.cx-volver').onclick = () => { dentro = null; mostrar(); };
+      const orden = [...f.items].sort((a, b) => RANGO[b.tipo] - RANGO[a.tipo]);
+      orden.forEach(i => caja.append(fichaFallo(i, f)));
+      if (f.bien.length) caja.append(h(`<div class="cx-bien cx-bien-verde"><b>Lo que está bien</b><div class="md">${md(f.bien.join('\n\n'))}</div></div>`));
+      const pie = h('<div class="cx-pie"><button type="button">← Anterior</button><small></small><button type="button">Siguiente →</button></div>');
+      const [a, s] = pie.querySelectorAll('button');
+      texto(pie.querySelector('small'), sec[1]);
+      a.disabled = pos <= 0; s.disabled = pos >= lista.length - 1;
+      a.onclick = () => { dentro = lista[pos - 1].clave; mostrar(); };
+      s.onclick = () => { dentro = lista[pos + 1].clave; mostrar(); };
+      caja.append(pie);
+      cuerpo.append(caja);
+      if (raiz.getBoundingClientRect().top < 0) raiz.scrollIntoView({ block: 'start' });
+    }
+
     const VISTAS = {
       fallos() {
-        const barra = h('<div class="cx-herramientas"><input type="search" placeholder="Buscar pieza o fallo…" aria-label="Buscar pieza o fallo"><label><input type="checkbox"> Solo sin revisar</label><button type="button" class="cx-todo">Abrir todo</button></div>');
+        const v = new Set(visibles());
+        const filtrando = filtro.size || busqueda || soloPendientes;
+        const visiblesDe = f => f.items.filter(i => v.has(i));
+        const porSeccion = SECCIONES.map(([k]) => fichas.filter(f => f.clase === k && (filtrando ? visiblesDe(f).length : (f.items.length || f.bien.length))).sort(natural));
+        if (dentro) {
+          const f = fichas.find(x => x.clave === dentro);
+          if (f) return entrar(f, porSeccion[SECCIONES.findIndex(s => s[0] === f.clase)]);
+          dentro = null;
+        }
+        const barra = h('<div class="cx-herramientas"><input type="search" placeholder="Buscar pieza o fallo…" aria-label="Buscar pieza o fallo"><label><input type="checkbox"> Solo sin revisar</label></div>');
         const [buscar, pend] = barra.querySelectorAll('input');
-        const todo = barra.querySelector('.cx-todo');
         buscar.value = busqueda; pend.checked = soloPendientes;
-        const zona = h('<div></div>');
-        const llenar = () => {
-          zona.innerHTML = '';
-          const v = visibles();
-          if (!v.length) { zona.append(h('<p class="vacio">No hay nada con ese filtro.</p>')); return; }
-          for (const g of d.grupos) {
-            const suyos = v.filter(i => i.grupo === g.nombre);
-            if (!suyos.length) continue;
-            const det = h('<details class="cx-grupo" open><summary><span></span><span class="cx-puntos"></span></summary><div></div></details>');
-            texto(det.querySelector('summary > span'), g.nombre);
-            const puntos = det.querySelector('.cx-puntos');
+        buscar.oninput = () => { busqueda = buscar.value.trim().toLowerCase(); const p = buscar.selectionStart; mostrar(); const nb = cuerpo.querySelector('input[type=search]'); nb.focus(); nb.setSelectionRange(p, p); };
+        pend.onchange = () => { soloPendientes = pend.checked; mostrar(); };
+        cuerpo.append(barra);
+        let algo = false;
+        SECCIONES.forEach(([k, nombre, ayuda, svg], x) => {
+          const lista = porSeccion[x];
+          if (!lista.length) return;
+          algo = true;
+          const conFallos = lista.filter(f => f.items.some(i => RANGO[i.tipo] > 0)).length;
+          const sec = h(`<section class="cx-seccion"><div class="cx-seccion-cab"><svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg><div><h4></h4><small></small></div><span class="cx-seccion-n"></span></div><div class="cx-filas"></div></section>`);
+          texto(sec.querySelector('h4'), nombre);
+          texto(sec.querySelector('small'), ayuda);
+          texto(sec.querySelector('.cx-seccion-n'), k === 'todo' ? `${lista.reduce((s, f) => s + f.items.length, 0)} avisos` : `${conFallos} de ${lista.length} con fallos`);
+          const filas = sec.querySelector('.cx-filas');
+          for (const f of lista) {
+            const its = filtrando ? visiblesDe(f) : f.items;
+            const p = its.length ? peor(its) : null;
+            const b = h(`<button type="button" class="cx-fila" style="--c:${p && RANGO[p] > 0 ? TIPOS[p].c : 'var(--ok)'}"><span class="cx-fila-marca" aria-hidden="true"></span><span class="cx-fila-texto"><b></b><small></small></span><span class="cx-puntos"></span><span class="cx-flecha-d" aria-hidden="true"></span></button>`);
+            texto(b.querySelector('b'), f.nombre);
+            texto(b.querySelector('small'), its.length ? [...its].sort((a, c) => RANGO[c.tipo] - RANGO[a.tipo])[0].titulo : 'Correcta');
+            const puntos = b.querySelector('.cx-puntos');
             for (const t of presentes) {
-              const n = suyos.filter(i => i.tipo === t).length;
+              const n = its.filter(i => i.tipo === t).length;
               if (n) puntos.append(texto(h(`<em style="--c:${TIPOS[t].c}" title="${TIPOS[t].n}"></em>`), n));
             }
-            suyos.forEach(i => det.lastElementChild.append(tarjeta(i)));
-            zona.append(det);
+            if (its.length && its.every(i => hechos.has(i.id))) b.classList.add('hecho');
+            b.onclick = () => { dentro = f.clave; mostrar(); };
+            filas.append(b);
           }
-        };
-        buscar.oninput = () => { busqueda = buscar.value.trim().toLowerCase(); llenar(); };
-        pend.onchange = () => { soloPendientes = pend.checked; llenar(); };
-        todo.onclick = () => {
-          const abrir = todo.textContent === 'Abrir todo';
-          zona.querySelectorAll('.cx-item').forEach(el => { if (el.classList.contains('abierto') !== abrir) el.querySelector('.cx-abrir').click(); });
-          texto(todo, abrir ? 'Cerrar todo' : 'Abrir todo');
-        };
-        llenar();
-        cuerpo.append(barra, zona);
+          cuerpo.append(sec);
+        });
+        if (!algo) cuerpo.append(h('<p class="vacio">No hay nada con ese filtro.</p>'));
       },
       uno() {
         const v = visibles();
@@ -332,7 +476,7 @@ window.Correccion = (() => {
         cuerpo.append(ul);
       },
       bien() {
-        const grupos = d.grupos.filter(g => g.bien.length);
+        const grupos = d.grupos.map(g => ({ ...g, bien: g.bien.filter(b => b !== 'Sin fallos') })).filter(g => g.bien.length);
         for (const g of grupos) {
           const el = h(`<div class="cx-bien"><b></b><div class="md">${md(g.bien.join('\n\n'))}</div></div>`);
           texto(el.querySelector('b'), g.nombre);

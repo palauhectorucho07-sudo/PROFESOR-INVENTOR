@@ -393,6 +393,8 @@ VISTAS.recursos = async () => {
 VISTAS.ajustes = async () => {
   const pc = await estadoPC();
   const cuenta = panel('Tu cuenta', 'usuario', `<dl class="info"><div>${ico('usuario', 'p')}<dt>Nombre</dt><dd>${esc(YO.nombre)}</dd></div><div>${ico('archivo', 'p')}<dt>Correo</dt><dd>${esc(YO.correo)}</dd></div></dl>`);
+  const renombrar = h(`<button type="button" class="b">${ico('lapiz', 'p')}Cambiar mi nombre</button>`);
+  renombrar.onclick = cambiarMiNombre;
   const salir = h(`<button type="button" class="b">${ico('salir', 'p')}Cerrar sesión</button>`);
   salir.onclick = cerrarSesion;
   const privacidad = h(`<button type="button" class="b">${ico('info', 'p')}Tus datos y la privacidad</button>`);
@@ -400,7 +402,7 @@ VISTAS.ajustes = async () => {
   const borrar = h(`<button type="button" class="b peligro">${ico('mal', 'p')}Borrar mi cuenta</button>`);
   borrar.onclick = borrarCuenta;
   cuenta.append(h('<div class="herramientas"></div>'));
-  $('.herramientas', cuenta).append(salir, privacidad, borrar);
+  $('.herramientas', cuenta).append(renombrar, salir, privacidad, borrar);
   cuenta.append(h('<p class="suave">Si no usas la web en 2 horas, la sesión se cierra sola.</p>'));
   const apariencia = panel('Apariencia', 'sol');
   const modo = h('<label class="casilla"><input type="checkbox">Modo oscuro (se recuerda en este ordenador)</label>');
@@ -409,9 +411,9 @@ VISTAS.ajustes = async () => {
   apariencia.append(modo);
   // Consumo de la nota con IA (si el servidor ya tiene el control de consumo; si no, no se enseña nada)
   const { data: ia } = await db.rpc('mi_consumo_ia').then(r => r, () => ({}));
-  const consumo = ia ? panel('Nota redactada con IA', 'info', `<p>Hoy: <b>${esc(ia.hoy)}</b> de ${esc(ia.tope_dia)} · Este mes: <b>${esc(ia.mes)}</b></p>
+  const consumo = ia ? panel('Corrección con IA', 'info', `<p>Hoy: <b>${esc(ia.hoy)}</b> de ${esc(ia.tope_dia)} · Este mes: <b>${esc(ia.mes)}</b></p>
     ${!ia.activa || ia.agotado ? '<p class="error">La IA no está disponible ahora mismo. La nota por reglas sigue funcionando igual.</p>' : ia.aviso ? '<p class="suave">Aviso: la web está cerca de su límite de gasto en IA de este mes. Si se agota, la nota seguirá saliendo por reglas.</p>' : ''}
-    <p class="suave">La IA solo redacta la explicación; la nota la calculan siempre las reglas.</p>`) : null;
+    <p class="suave">La IA propone los fallos y la nota con tu rúbrica, el plano y lo que le has enseñado; tú la confirmas. Si no está disponible, la nota sale por reglas.</p>`) : null;
   return [cabeceraPagina('ajustes', 'Ajustes', 'Tu cuenta y la aplicación.'), cuenta, apariencia, ...(consumo ? [consumo] : []),
     panel('PC con Inventor', 'ajustes', `<p>${pc.vivo ? `<span class="insig ok">${ico('check')}Encendido</span> ${esc(pc.nombre)} está cogiendo trabajos.` : `<span class="insig gris">${ico('reloj')}Apagado</span> ${pc.ultimo ? 'Visto por última vez: ' + esc(hora(pc.ultimo)) : 'Todavía no se ha conectado ninguno.'}`}</p>
       <p class="suave">Consultar las correcciones no necesita el PC. Analizar una entrega nueva sí.</p>`),

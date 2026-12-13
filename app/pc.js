@@ -27,15 +27,31 @@ function avisar(texto, ms = 5000) {
 }
 const fallo = (que, e) => dialogo(que, h(`<p>${esc(e.message)}</p>`));
 
-// Desde la web de internet: se va un momento a la app del PC (en esta misma pestaña), que abre Inventor y devuelve aquí.
-// Lleva la dirección de esta web como "referencia" (así la app sabe que viene de aquí y abre sola).
+// Desde la web de internet: enlace profesorinventor:// (lo prepara INSTALAR.ps1 en el PC). Windows lanza la app del PC
+// (la arranca escondida si estaba cerrada) y abre la entrega en Inventor. No hace falta tener nada abierto.
+// Si el PC no tiene la app instalada, el navegador no hace nada: por eso se ofrece también descargar la entrega.
 function abrirDesdeInternet(e, pieza) {
   if (!e.origen_hash) return fallo('Abrir en Inventor', new Error('Esta entrega no tiene huella: no se puede buscar en el ordenador.'));
+  const consulta = `hash=${encodeURIComponent(e.origen_hash)}&pieza=${encodeURIComponent(pieza || '')}`;
   const a = document.createElement('a');
-  a.href = `${APP_PC}/abrir?hash=${encodeURIComponent(e.origen_hash)}&pieza=${encodeURIComponent(pieza || '')}`;
-  a.referrerPolicy = 'unsafe-url';
-  document.body.append(a);
-  a.click();
+  a.href = `profesorinventor://abrir?${consulta}`;
+  document.body.append(a); a.click(); a.remove();
+  const cuerpo = h(`<div><p>Si el navegador pregunta, pulsa <b>Abrir Profesor Inventor</b>. Inventor tarda unos segundos en salir${pieza ? ` con <b>${esc(pieza)}</b>` : ''}.</p>
+    <p class="suave">¿No pasa nada? En este ordenador falta la app de Profesor Inventor: ejecuta <b>INSTALAR.ps1</b> una vez. Mientras tanto, puedes descargar la entrega y abrirla tú en Inventor.</p></div>`);
+  const botones = h('<div class="herramientas" style="margin-top:12px"><button type="button" class="b p">Volver a intentarlo</button></div>');
+  botones.firstChild.onclick = () => { $('#d-aviso').close(); abrirDesdeInternet(e, pieza); };
+  if (e.ruta_almacen) {
+    const bajar = h('<button type="button" class="b">Descargar la entrega (.zip)</button>');
+    bajar.onclick = async () => {
+      bajar.disabled = true;
+      const { data, error } = await db.storage.from('entregas').createSignedUrl(e.ruta_almacen, 120, { download: e.nombre_archivo || 'entrega.zip' });
+      bajar.disabled = false;
+      if (error || !data?.signedUrl) return avisar('No se ha podido descargar la entrega.');
+      location.href = data.signedUrl;
+    };
+    botones.append(bajar);
+  }
+  dialogo('Abriendo en Inventor…', cuerpo, botones);
 }
 
 // pieza vacía = la entrega entera
