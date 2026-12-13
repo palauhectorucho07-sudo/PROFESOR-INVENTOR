@@ -193,8 +193,14 @@ async function empezar(sesion) {
   if (!eAprob && aprobada === false) {
     $('#entrar').hidden = false;
     modoEntrar('entrar');
-    $('#h-entrar').textContent = 'Cuenta pendiente de aprobar';
-    $('#t-entrar').textContent = 'Tu cuenta está creada, pero todavía no está aprobada. Cuando la aprueben podrás entrar con tu correo y contraseña.';
+    const { data: estado } = await db.rpc('mi_estado_cuenta').then(r => r, () => ({}));
+    if (estado === 'rechazada') {
+      $('#h-entrar').textContent = 'Cuenta no aceptada';
+      $('#t-entrar').textContent = 'Quien mantiene esta web no ha aceptado tu cuenta, así que no puedes usarla. Si crees que es un error, habla con esa persona.';
+    } else {
+      $('#h-entrar').textContent = 'Cuenta pendiente de aprobar';
+      $('#t-entrar').textContent = 'Tu cuenta está creada, pero todavía no está aprobada. Ya se ha avisado por correo; cuando la acepten podrás entrar con tu correo y contraseña.';
+    }
     await db.auth.signOut().catch(() => {});
     return;
   }
@@ -294,7 +300,37 @@ $('#f-entrar').addEventListener('submit', async ev => {
   empezar(data.session);
 });
 
-db.auth.getSession().then(({ data }) => {
+// Botones del correo «Nueva cuenta pendiente»: aceptar o rechazar sin iniciar sesión (con la clave de un solo uso del enlace)
+async function decidirCuentaNueva(token, quiere) {
+  history.replaceState(null, '', location.pathname + location.search);   // la clave no se queda en la barra ni en el historial
+  const f = h(`<form id="f-entrar" novalidate><h1>Cuenta nueva</h1><p>Comprobando el enlace…</p>
+    <div class="herramientas" hidden><button type="button" class="b grande" data-si>Aceptar</button><button type="button" class="b grande" data-no>Rechazar</button></div>
+    <p class="error" role="alert"></p><p class="cambiar-modo"><a href="./">Ir a Profesor Inventor</a></p></form>`);
+  f.onsubmit = ev => ev.preventDefault();
+  $('#f-entrar').replaceWith(f);
+  $('#entrar').hidden = false;
+  const [titulo, texto, botones, error] = [$('h1', f), $('p', f), $('.herramientas', f), $('.error', f)];
+  const { data: c, error: e } = await db.rpc('ver_cuenta_nueva', { p_token: token });
+  if (e || !c) { titulo.textContent = 'Este enlace ya no vale'; texto.textContent = 'Ya se usó, o han pasado más de 14 días. Si hace falta, decide desde el panel de Supabase.'; return; }
+  texto.textContent = `${c.email} ha creado una cuenta${c.creada ? ' el ' + new Date(c.creada).toLocaleDateString('es-ES') : ''}. ¿La aceptas? Si la aceptas podrá subir proyectos y corregir; si la rechazas no podrá usarla.`;
+  const [si, no] = $$('button', botones);
+  (quiere === 'rechazar' ? no : si).classList.add(quiere === 'rechazar' ? 'peligro' : 'p');
+  botones.hidden = false;
+  const decidir = async aceptar => {
+    si.disabled = no.disabled = true; error.textContent = '';
+    const { data: r, error: e2 } = await db.rpc('decidir_cuenta', { p_token: token, p_aceptar: aceptar });
+    if (e2 || !r) { si.disabled = no.disabled = false; error.textContent = 'No se ha podido guardar. Inténtalo otra vez.'; return; }
+    botones.hidden = true;
+    titulo.textContent = r.estado === 'aceptada' ? 'Cuenta aceptada' : 'Cuenta rechazada';
+    texto.textContent = r.estado === 'aceptada' ? `${r.email} ya puede entrar con su correo y contraseña.` : `${r.email} no podrá usar la cuenta. No se ha borrado nada.`;
+  };
+  si.onclick = () => decidir(true);
+  no.onclick = () => decidir(false);
+}
+const CUENTA_NUEVA = /^#cuenta-nueva\/([0-9a-f]{64})(?:\/(aceptar|rechazar))?$/.exec(location.hash);
+
+if (CUENTA_NUEVA) decidirCuentaNueva(CUENTA_NUEVA[1], CUENTA_NUEVA[2]);
+else db.auth.getSession().then(({ data }) => {
   if (data.session && !window.PI_RECUPERAR) return empezar(data.session);
   $('#entrar').hidden = false;
   if (data.session) modoEntrar('nueva');
