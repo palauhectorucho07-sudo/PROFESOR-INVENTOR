@@ -9,7 +9,7 @@ setInterval(async () => {
   if (Date.now() - ultimoUso < SIN_USO_MS) return;
   const { data: { session } } = await db.auth.getSession();
   if (!session) return;
-  await db.auth.signOut();
+  await db.auth.signOut({ scope: 'local' }); // por inactividad solo se cierra este navegador, no la sesion del PC
   location.hash = '';
   location.reload();
 }, 60 * 1000);

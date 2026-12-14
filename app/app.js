@@ -176,7 +176,8 @@ async function revisarAvisos() {
 }
 
 /* ---------------- Sesión ---------------- */
-async function cerrarSesion() { await db.auth.signOut(); location.hash = ''; location.reload(); }
+async function cerrarSesion() { await db.auth.signOut({ scope: 'local' }); // 'local': salir aqui no desconecta el PC ni otros navegadores
+  location.hash = ''; location.reload(); }
 
 const enMarcha = () => {
   const { pagina } = ruta();
