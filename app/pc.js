@@ -73,3 +73,14 @@ async function abrirEnInventor(e, pieza = '', boton, elegir) {
   } catch (err) { $('#toast').hidden = true; fallo('Abrir en Inventor', err); }
   finally { if (boton) boton.disabled = false; }
 }
+
+// Los fallos iluminados sobre la máquina en 3D. Solo con la web abierta desde el PC: el modelo 3D no se sube a internet.
+async function verFallos3D(e, corr, boton) {
+  boton.disabled = true;
+  avisar('Preparando el 3D…');
+  try {
+    await pc('/api/vista3d', { hash: corr.origen_hash, entrega: e.origen_hash });
+    avisar('Abierto en una pestaña nueva.');
+  } catch (err) { $('#toast').hidden = true; fallo('Ver fallos en 3D', err); }
+  finally { boton.disabled = false; }
+}

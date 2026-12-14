@@ -86,6 +86,8 @@ async function pintar(enSitio = false) {
     const h1 = $('h1', v)?.textContent;
     document.title = `${h1 && pagina !== 'inicio' ? h1 + ' · ' : ''}Profesor Inventor`;
   } catch (e) {
+    // sin sesion la base de datos responde 'permission denied': en vez de ese error, a la pantalla de entrar
+    if (!(await db.auth.getSession()).data.session) return sinSesion();
     if (mio === turno && !enSitio) v.replaceChildren(h(`<p class="alerta" role="alert">${ico('aviso')}<span>No se ha podido cargar: ${esc(e.message)}. Recarga la página para volver a intentarlo.</span></p>`));
   }
 }
@@ -178,6 +180,10 @@ async function revisarAvisos() {
 /* ---------------- Sesión ---------------- */
 async function cerrarSesion() { await db.auth.signOut({ scope: 'local' }); // 'local': salir aqui no desconecta el PC ni otros navegadores
   location.hash = ''; location.reload(); }
+
+function sinSesion() { location.hash = ''; location.reload(); }
+// si la sesion se cierra o caduca con la web abierta
+db.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && !$('#app').hidden) sinSesion(); });
 
 const enMarcha = () => {
   const { pagina } = ruta();

@@ -183,7 +183,7 @@ async function base(forzar) {
     pedirTodo(() => db.from('alumnos').select('id, codigo, nombre, grupo_id').order('codigo').order('id')),
     pedirTodo(() => db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre').order('id')),
     pedirTodo(() => db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, ruta_almacen, recibida, creado').order('creado', { ascending: false }).order('id')),
-    pedirTodo(() => db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado').order('fecha', { ascending: false }).order('version', { ascending: false }).order('id'))
+    pedirTodo(() => db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado, origen_hash').order('fecha', { ascending: false }).order('version', { ascending: false }).order('id'))
   ]);
   const por = l => new Map(l.map(x => [x.id, x]));
   const G = por(grupos), A = por(alumnos), P = por(proyectos), E = por(entregas);

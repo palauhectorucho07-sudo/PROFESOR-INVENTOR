@@ -382,12 +382,14 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
   ]);
   const entera = h(`<button type="button" class="b">${ico('fuera', 'p')}Abrir en Inventor</button>`);
   entera.onclick = () => abrirEnInventor(e, '', entera);
+  const tres = PC && d.corr ? h(`<button type="button" class="b">${ico('cubo', 'p')}Ver fallos en 3D</button>`) : null;
+  if (tres) tres.onclick = () => verFallos3D(e, d.corr, tres);
   const informe = d.corr ? h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar corrección</button>`) : null;
   if (informe) informe.onclick = () => descargarCorreccion(e, d.corr, d.doc, informe);
   const calif = h(`<span class="calif-grande${d.corr?.nota == null ? ' sin' : ''}" aria-label="${d.corr?.nota != null ? `Nota: ${esc(nota(d.corr.nota))} de 10` : 'Sin nota'}">${d.corr?.nota != null ? esc(nota(d.corr.nota)) + '<small>/10</small>' : 'Sin nota'}</span>`);
   const cab = titulo('usuario', e.quien, [e.quien !== e.codigo ? e.codigo : '', e.clase, e.proyecto?.nombre || 'Sin proyecto'].filter(Boolean).join(' · '),
     salto(companeros[i - 1], 'izquierda', 'Alumno anterior'), salto(i >= 0 ? companeros[i + 1] : null, 'derecha', 'Alumno siguiente'),
-    entera, informe, mas);
+    entera, tres, informe, mas);
   $('.texto', cab).before(calif);
   if (e.alumno) lapiz(cab, 'Cambiar el nombre del alumno', () => cambiarNombre('alumnos', e.alumno.id, e.alumno.nombre, 'Nombre del alumno', e.codigo));
   else lapiz(cab, 'Ponerle nombre al alumno', () => nombrarAlumnoDeEntrega(e));
