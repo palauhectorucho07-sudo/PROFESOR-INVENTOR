@@ -16,7 +16,7 @@ function ponerTema(oscuro) {
 /* ---------------- Menú lateral ---------------- */
 // Un solo menú, siempre igual: lo que hay en cada pantalla se ve dentro de ella, no en barras alrededor
 const LATERAL = [['inicio', 'Inicio', 'inicio'], ['clases', 'Clases', 'birrete'], ['proyectos', 'Proyectos', 'capas'], ['correcciones', 'Correcciones', 'ok'], ['aprendizajes', 'Criterios', 'libro'], '-', ['ajustes', 'Ajustes', 'ajustes']];
-const seccionDe = pagina => ({ alumno: 'proyectos', explorador: 'proyectos', analisis: 'ajustes', trabajos: 'ajustes', recursos: 'proyectos' })[pagina] || pagina;
+const seccionDe = pagina => ({ alumno: 'proyectos', explorador: 'proyectos', analisis: 'ajustes', trabajos: 'ajustes', pc: 'ajustes', recursos: 'proyectos' })[pagina] || pagina;
 
 function pintarMenus(pagina) {
   const aqui = seccionDe(pagina);
@@ -30,7 +30,9 @@ async function pintarEstadoPC() {
   const caja = $('#estado-pc');
   caja.classList.toggle('vivo', pc.vivo);
   $('small', caja).textContent = pc.vivo ? 'Encendido' : pc.ultimo ? 'Apagado · ' + cuando(pc.ultimo) : 'Sin conectar';
-  caja.setAttribute('aria-label', `PC con Inventor: ${pc.vivo ? 'encendido' : 'apagado'}. Ver sus trabajos`);
+  // encendido: sus trabajos; apagado o sin conectar: la página para descargar el programa
+  caja.setAttribute('href', pc.vivo ? '#trabajos' : '#pc');
+  caja.setAttribute('aria-label', `PC con Inventor: ${pc.vivo ? 'encendido. Ver sus trabajos' : 'apagado. Descargar el programa'}`);
 }
 
 /* ---------------- Navegación ---------------- */
@@ -238,7 +240,6 @@ ponerTema(temaOscuro());
 $('#b-tema').onclick = () => { ponerTema(!temaOscuro()); const c = ruta().pagina === 'ajustes' && $('#vista .casilla input'); if (c) c.checked = temaOscuro(); };
 $('#b-saltar').onclick = () => $('#vista').focus();
 $('#b-buscar').onclick = abrirBuscador;
-if (PC) $('#b-descargar').hidden = true; else $('#b-descargar').onclick = e => descargarPrograma(e.currentTarget);   // en el PC ya esta el programa
 $('#b-cuenta').onclick = e => menu(e.currentTarget, [{ cab: YO.correo }, { t: 'Ajustes', i: 'ajustes', href: '#ajustes' }, { t: 'Análisis automático', i: 'barras', href: '#analisis' }, { t: 'Trabajos del PC', i: 'reloj', href: '#trabajos' }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }, ...(PC ? [{ t: 'Herramientas del PC', i: 'ajustes', fn: () => { location.href = '/'; } }] : []), '-', { t: 'Cerrar sesión', i: 'salir', fn: cerrarSesion }]);
 $('#b-menu').onclick = () => { const si = $('#app').classList.toggle('cajon'); $('#b-menu').setAttribute('aria-expanded', si); if (si) $('#secciones a')?.focus(); };
 $('#vista').addEventListener('pointerdown', cerrarCajon);

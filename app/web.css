@@ -630,7 +630,3 @@ main#vista { padding: 24px 32px 56px; }
   main#vista { padding: 16px 14px 40px; }
 }
 
-/* Boton «Descargar para Windows» del menu lateral */
-.lateral .descargar-programa { width: 100%; background: var(--l-texto); border-color: var(--l-texto); color: var(--l-fondo); }
-.lateral .descargar-programa[hidden] { display: none; }
-@media (hover: hover) and (pointer: fine) { .lateral .descargar-programa:hover:not(:disabled) { opacity: .88; } }

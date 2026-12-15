@@ -73,8 +73,7 @@ async function descargarPrograma(boton) {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     const t = $('#toast'); if (t) t.hidden = true;
-    dialogo('Descargando…', h(`<div class="md"><p>Cuando termine: abre el archivo <b>Profesor-Inventor.zip</b>, pulsa <b>Extraer todo</b> y haz doble clic en <b>INSTALAR.bat</b>.</p>
-      <p class="suave">Hace falta un ordenador con Windows y Autodesk Inventor. El instalador conecta el PC con tu cuenta solo; después, esta web mostrará «PC con Inventor: Encendido». No reenvíes el archivo: lleva tu acceso.</p></div>`));
+    avisar('Descargando… Cuando termine, abre el zip y haz doble clic en INSTALAR.bat.', 9000);
   } catch (e) { const t = $('#toast'); if (t) t.hidden = true; fallo('Descargar para Windows', e); }
   finally { if (boton) setTimeout(() => { boton.disabled = false; }, 2000); }
 }

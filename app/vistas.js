@@ -496,8 +496,19 @@ VISTAS.trabajos = async () => {
     };
     cuerpo.append(d);
   }
-  // sin PC conectado: el botón para bajar el programa (en el PC de la app no hace falta)
-  const bajar = PC || pc.vivo ? null : h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar para Windows</button>`);
-  if (bajar) bajar.onclick = () => descargarPrograma(bajar);
-  return [cabeceraPagina('reloj', 'Trabajos', 'Se actualiza solo.', ...(bajar ? [bajar] : [])), aviso, cuerpo];
+  return [cabeceraPagina('reloj', 'Trabajos', 'Se actualiza solo.'), aviso, cuerpo];
+};
+
+/* ---------------- PC con Inventor: descargar el programa (a esta página lleva el cuadro «PC con Inventor» cuando está apagado) ---------------- */
+VISTAS.pc = async () => {
+  const pc = await estadoPC();
+  const bajar = h(`<button type="button" class="b p grande">${ico('descargar', 'p')}Descargar para Windows</button>`);
+  bajar.onclick = () => descargarPrograma(bajar);
+  const cuerpo = h(`<section class="panel"><div class="herramientas"></div><div class="md" style="margin-top:18px"><ol>
+    <li>Pulsa <b>Descargar para Windows</b>.</li>
+    <li>Abre el zip y haz doble clic en <b>INSTALAR.bat</b>.</li>
+    <li>Espera a que acabe. El cuadro «PC con Inventor» pasará a «Encendido».</li></ol>
+    <p class="suave">Hace falta Windows con Autodesk Inventor. Si Windows avisa, pulsa «Más información» y «Ejecutar de todas formas».</p></div></section>`);
+  $('.herramientas', cuerpo).append(bajar);
+  return [cabeceraPagina('cubo', 'PC con Inventor', pc.vivo ? 'Tu PC con Inventor está encendido.' : 'Todavía no hay ningún PC con Inventor encendido.'), cuerpo];
 };
