@@ -238,6 +238,7 @@ ponerTema(temaOscuro());
 $('#b-tema').onclick = () => { ponerTema(!temaOscuro()); const c = ruta().pagina === 'ajustes' && $('#vista .casilla input'); if (c) c.checked = temaOscuro(); };
 $('#b-saltar').onclick = () => $('#vista').focus();
 $('#b-buscar').onclick = abrirBuscador;
+if (PC) $('#b-descargar').hidden = true; else $('#b-descargar').onclick = e => descargarPrograma(e.currentTarget);   // en el PC ya esta el programa
 $('#b-cuenta').onclick = e => menu(e.currentTarget, [{ cab: YO.correo }, { t: 'Ajustes', i: 'ajustes', href: '#ajustes' }, { t: 'Análisis automático', i: 'barras', href: '#analisis' }, { t: 'Trabajos del PC', i: 'reloj', href: '#trabajos' }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }, ...(PC ? [{ t: 'Herramientas del PC', i: 'ajustes', fn: () => { location.href = '/'; } }] : []), '-', { t: 'Cerrar sesión', i: 'salir', fn: cerrarSesion }]);
 $('#b-menu').onclick = () => { const si = $('#app').classList.toggle('cajon'); $('#b-menu').setAttribute('aria-expanded', si); if (si) $('#secciones a')?.focus(); };
 $('#vista').addEventListener('pointerdown', cerrarCajon);

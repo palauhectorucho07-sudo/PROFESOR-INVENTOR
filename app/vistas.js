@@ -496,5 +496,8 @@ VISTAS.trabajos = async () => {
     };
     cuerpo.append(d);
   }
-  return [cabeceraPagina('reloj', 'Trabajos', 'Se actualiza solo.'), aviso, cuerpo];
+  // sin PC conectado: el botón para bajar el programa (en el PC de la app no hace falta)
+  const bajar = PC || pc.vivo ? null : h(`<button type="button" class="b p">${ico('descargar', 'p')}Descargar para Windows</button>`);
+  if (bajar) bajar.onclick = () => descargarPrograma(bajar);
+  return [cabeceraPagina('reloj', 'Trabajos', 'Se actualiza solo.', ...(bajar ? [bajar] : [])), aviso, cuerpo];
 };

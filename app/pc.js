@@ -54,6 +54,31 @@ function abrirDesdeInternet(e, pieza) {
   dialogo('Abriendo en Inventor…', cuerpo, botones);
 }
 
+// El programa para Windows: la función bajar_programa prepara el .zip PARA TI, con un código de un solo uso dentro
+// (1 hora). Con él, INSTALAR.bat conecta el PC con esta misma cuenta sin pedir la contraseña. Lo sube publicar_paquete.ps1.
+// Solo con la cuenta aceptada. En la web que abre el propio PC no hace falta: ya tiene el programa.
+async function descargarPrograma(boton) {
+  if (boton) boton.disabled = true;
+  avisar('Preparando la descarga…');
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) throw new Error('Tu sesión ha caducado. Entra otra vez.');
+    let r;
+    try { r = await fetch(`${db.supabaseUrl}/functions/v1/bajar_programa`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: db.supabaseKey, 'Content-Type': 'application/json' }, body: '{}' }); }
+    catch { throw new Error('No hay conexión con el servidor. Prueba otra vez en un momento.'); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se ha podido preparar la descarga. Prueba otra vez en un momento.');
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = 'Profesor-Inventor.zip';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const t = $('#toast'); if (t) t.hidden = true;
+    dialogo('Descargando…', h(`<div class="md"><p>Cuando termine: abre el archivo <b>Profesor-Inventor.zip</b>, pulsa <b>Extraer todo</b> y haz doble clic en <b>INSTALAR.bat</b>.</p>
+      <p class="suave">Hace falta un ordenador con Windows y Autodesk Inventor. El instalador conecta el PC con tu cuenta solo; después, esta web mostrará «PC con Inventor: Encendido». No reenvíes el archivo: lleva tu acceso.</p></div>`));
+  } catch (e) { const t = $('#toast'); if (t) t.hidden = true; fallo('Descargar para Windows', e); }
+  finally { if (boton) setTimeout(() => { boton.disabled = false; }, 2000); }
+}
+
 // pieza vacía = la entrega entera
 async function abrirEnInventor(e, pieza = '', boton, elegir) {
   if (!PC) return abrirDesdeInternet(e, pieza);
