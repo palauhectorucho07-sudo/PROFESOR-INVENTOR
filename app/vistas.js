@@ -481,8 +481,13 @@ VISTAS.trabajos = async () => {
   for (const t of l) {
     const abierto = t.estado === 'pendiente' || t.estado === 'en_curso';
     const ver = t.estado === 'ok' && t.resultado?.entrega_id ? `<p><a class="b p" href="#alumno/${esc(t.resultado.entrega_id)}/correccion">Ver la corrección y descargarla</a></p>` : '';
+    // Sin el texto técnico del PC: en marcha se ve el progreso paso a paso; al acabar, cuánto tardó y la corrección
+    const ini = Date.parse(t.empezado), fin = Date.parse(t.terminado);
+    const duro = !abierto && ini && fin && fin >= ini ? `<p class="suave">${t.estado === 'ok' ? 'Terminó' : 'Paró'} tras ${enTiempo(fin - ini)}.</p>` : '';
+    // si algo falla y no hay un motivo claro, el texto técnico queda recogido para quien lo necesite
+    const tecnico = t.estado === 'error' && t.salida ? `<details class="pliegue"><summary class="suave">Detalles técnicos</summary><pre class="log">${esc(t.salida)}</pre></details>` : '';
     const d = h(`<details class="pliegue"><summary>${insigniaDe(ESTADO_TRABAJO, t.estado)} ${esc(t.titulo || t.script)} <span class="suave">${esc(hora(t.creado))}</span></summary>
-      ${abierto ? htmlProgreso(t, true) : ''}${ver}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${t.salida ? `<pre class="log">${esc(t.salida)}</pre>` : '<p class="vacio">Sin salida todavía.</p>'}
+      ${abierto ? htmlProgreso(t, true) : ''}${duro}${ver}${t.error ? `<p class="error">${esc(t.error)}</p>` : ''}${tecnico}
       ${abierto ? '<p><button type="button" class="b">Cancelar</button></p>' : ''}</details>`);
     if (abiertos.has(t.id) || abierto || t === ultimo) d.open = true;   // lo que está en marcha se ve desplegado, con su progreso
     d.ontoggle = () => { if (d.open) abiertos.add(t.id); else abiertos.delete(t.id); };
