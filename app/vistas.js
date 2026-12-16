@@ -301,16 +301,6 @@ VISTAS.clases = async ([id]) => {
   const sinClase = B.proyectos.filter(p => !p.grupo);
   const proyectosDe = c => B.proyectos.filter(p => (p.grupo?.id || 'sin') === c);
 
-  // Aviso (una sola vez) si la base de datos todavía no guarda a qué clase pertenece cada proyecto
-  const avisoColumna = () => {
-    if (!B.sinColumnaClase) return null;
-    const a = h(`<div class="alerta" role="note">${ico('info')}<span>Por ahora, qué proyecto va en qué clase se recuerda solo <b>en este navegador</b>. Para verlo igual en cualquier ordenador (una sola vez): <b>1)</b> copia la orden, <b>2)</b> ábrela en el <a href="https://supabase.com/dashboard/project/hwiangomjuglmblqvyta/sql/new" target="_blank" rel="noopener">editor de Supabase</a>, pégala y pulsa <b>Run</b>.</span><button type="button" class="b">Copiar la orden</button></div>`);
-    $('button', a).onclick = async ev => {
-      try { await navigator.clipboard.writeText(SQL_COLUMNA_CLASE); ev.target.textContent = 'Copiada'; } catch { prompt('Copia esta orden:', SQL_COLUMNA_CLASE); }
-    };
-    return a;
-  };
-
   /* ---- Dentro de una clase: sus proyectos ---- */
   if (id) {
     const g = B.G.get(id);
@@ -324,7 +314,7 @@ VISTAS.clases = async ([id]) => {
     if (g) lapiz(cab, 'Cambiar el nombre de la clase', () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase'));
     const rejilla = h('<div class="rejilla"></div>');
     rejilla.append(...(lista.length ? lista.map(p => fichaProyecto(B, p, false)) : [vacio(g ? 'Esta clase todavía no tiene proyectos. Crea el primero con «Nuevo proyecto».' : 'No hay proyectos sin clase.')]));
-    return [migas([['Clases', '#clases', 'birrete'], [g ? g.nombre : 'Sin clase', null, 'birrete']]), cab, ...(avisoColumna() ? [avisoColumna()] : []), rejilla];
+    return [migas([['Clases', '#clases', 'birrete'], [g ? g.nombre : 'Sin clase', null, 'birrete']]), cab, rejilla];
   }
 
   /* ---- Todas las clases ---- */
@@ -341,7 +331,7 @@ VISTAS.clases = async ([id]) => {
   for (const g of B.grupos) rejilla.append(ficha(g.id, g.nombre, proyectosDe(g.id), B.alumnos.filter(a => a.grupo_id === g.id).length));
   if (sinClase.length) rejilla.append(ficha('sin', 'Sin clase', sinClase, B.alumnos.filter(a => !a.grupo_id).length));
   if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases. Crea la primera con «Nueva clase»: te pido su primer proyecto, el plano y el modelo de referencia.'));
-  return [cab, ...(avisoColumna() ? [avisoColumna()] : []), rejilla];
+  return [cab, rejilla];
 };
 
 /* ---------------- Correcciones ---------------- */
