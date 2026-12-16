@@ -229,10 +229,10 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
     : '<p class="vacio">Todavía no hay actividad.</p>');
 
   const rejilla = h('<div class="proyecto-rejilla"><div></div><div></div></div>');
-  // sin plano ni modelo de referencia no se puede corregir a nadie: se pide aquí, una sola vez
+  // sin plano no se puede corregir a nadie: se pide aquí, una sola vez
   const faltan = await faltaBaseProyecto(p).catch(() => []);
   if (faltan.length) {
-    const aviso = h(`<div class="alerta" role="alert">${ico('aviso')}<span>Este proyecto todavía no tiene ${faltan.length === 2 ? 'su plano ni su modelo de referencia' : faltan[0] === 'plano' ? 'su plano' : 'su modelo de referencia'}: sin eso no se puede corregir a ningún alumno.</span><button type="button" class="b p">${ico('subir', 'p')}Subirlo ahora</button></div>`);
+    const aviso = h(`<div class="alerta" role="alert">${ico('aviso')}<span>Este proyecto todavía no tiene su plano: sin él no se puede corregir a ningún alumno.</span><button type="button" class="b p">${ico('subir', 'p')}Subirlo ahora</button></div>`);
     $('button', aviso).onclick = () => subirBaseProyecto(p, faltan, () => pintar(true));
     out.push(aviso);
   }
@@ -278,7 +278,7 @@ async function recursosProyecto(p) {
       quitar.onclick = () => quitarArchivoProyecto(a, quitar);
       $('ul', lista).append(li);
     }
-    if (!deTipo.length) $('ul', lista).append(h(`<li class="vacio">${tipo === 'rubrica' ? 'Sin rúbrica.' : tipo === 'plano' ? 'Sin planos: el PC no puede corregir sin plano ni modelo de referencia.' : 'Sin modelo de referencia: se revisan los fallos, pero no sale nota.'}</li>`));
+    if (!deTipo.length) $('ul', lista).append(h(`<li class="vacio">${tipo === 'rubrica' ? 'Sin rúbrica.' : tipo === 'plano' ? 'Sin plano no se puede corregir: súbelo para poder corregir a los alumnos.' : 'Sin modelo de referencia se corrige igual, pero no se comprueban las medidas ni sale nota.'}</li>`));
     ficheros.append(lista);
   }
   const subirArch = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir archivos</button>`);
@@ -330,7 +330,7 @@ VISTAS.clases = async ([id]) => {
   };
   for (const g of B.grupos) rejilla.append(ficha(g.id, g.nombre, proyectosDe(g.id), B.alumnos.filter(a => a.grupo_id === g.id).length));
   if (sinClase.length) rejilla.append(ficha('sin', 'Sin clase', sinClase, B.alumnos.filter(a => !a.grupo_id).length));
-  if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases. Crea la primera con «Nueva clase»: te pido su primer proyecto, el plano y el modelo de referencia.'));
+  if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases. Crea la primera con «Nueva clase»: te pido su primer proyecto y su plano (el modelo de referencia y la rúbrica son opcionales).'));
   return [cab, rejilla];
 };
 

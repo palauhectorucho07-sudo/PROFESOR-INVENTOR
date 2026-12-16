@@ -66,11 +66,15 @@ async function subirEntrega(proyecto) {
   const faltan = await faltaBaseProyecto(proyecto).catch(() => []);
   if (faltan.length) return subirBaseProyecto(proyecto, faltan, () => subirEntrega(proyecto));
   const clase = proyecto.grupo || null;
+  // Lo opcional que falta (modelo de referencia, rúbrica): se avisa de lo que se pierde, sin impedir subir
+  const opcional = await faltaOpcionalProyecto(proyecto).catch(() => []);
+  const avisoOpcional = opcional.length ? `<div class="alerta" role="note">${ico('aviso')}<span><b>Este proyecto no tiene ${opcional.map(t => t === 'referencia' ? 'modelo de referencia' : 'rúbrica propia').join(' ni ')}.</b><br>${opcional.map(t => esc(SIN_OPCIONAL[t])).join('<br>')}<br><small>Lo puedes añadir cuando quieras en el proyecto, con «Subir archivos».</small></span></div>` : '';
   // los alumnos que se ofrecen al escribir: los de la clase del proyecto (o todos, si no tiene clase)
   const alumnos = [...B.alumnos].filter(a => !clase || a.grupo_id === clase.id || !a.grupo_id).sort((a, b) => quienEs(a).localeCompare(quienEs(b), 'es', { numeric: true }));
   const nuevoCodigo = siguienteCodigoWeb(B.alumnos);
   const f = h(`<form class="renombrar">
-    <p class="suave">${clase ? `Clase <b>${esc(clase.nombre)}</b>. ` : ''}El plano y el modelo de <b>${esc(proyecto.nombre)}</b> ya están guardados: aquí solo hace falta el archivo del alumno. Se guarda en tu espacio privado y el PC con Inventor lo analiza.</p>
+    <p class="suave">${clase ? `Clase <b>${esc(clase.nombre)}</b>. ` : ''}El plano de <b>${esc(proyecto.nombre)}</b> ya está guardado: aquí solo hace falta el archivo del alumno. Se guarda en tu espacio privado y el PC con Inventor lo analiza.</p>
+    ${avisoOpcional}
     <div class="campo-archivo"></div>
     <label>Nombre del alumno<input type="text" name="alumno" list="alumnos-lista" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Escribe el nombre (por ejemplo: Ana García)"></label>
     <datalist id="alumnos-lista">${alumnos.filter(a => a.nombre).map(a => `<option value="${esc(a.nombre)}"></option>`).join('')}</datalist>

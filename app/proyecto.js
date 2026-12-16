@@ -53,16 +53,30 @@ const BASE_PROYECTO = {
 };
 const campoArchivo = tipo => {
   const b = BASE_PROYECTO[tipo], t = TIPOS_PROYECTO[tipo];
-  const c = h(`<div class="campo-archivo"><span class="etiqueta">${esc(t.nombre === 'Planos' ? 'Plano de la profesora' : t.nombre)}${tipo === 'rubrica' ? ' <small class="suave">(opcional)</small>' : ''}</span></div>`);
+  const c = h(`<div class="campo-archivo"><span class="etiqueta">${esc(t.nombre === 'Planos' ? 'Plano de la profesora' : t.nombre)}${tipo === 'rubrica' || tipo === 'referencia' ? ' <small class="suave">(opcional)</small>' : ''}</span></div>`);
   c.append(zonaArchivo({ nombre: tipo, accept: t.ext.map(x => '.' + x).join(','), multiple: b.multiple, texto: b.texto, ayuda: b.ayuda }));
   return c;
 };
 
-// Lo que le falta a un proyecto para poder corregir a un alumno: su plano y su modelo de referencia
+// Lo que le falta a un proyecto para poder corregir a un alumno: solo su plano.
+// El modelo de referencia y la rúbrica son opcionales (sin ellos se corrige igual, pero con menos comprobaciones).
 async function faltaBaseProyecto(p) {
   const arch = await pedir(db.from('proyecto_archivos').select('tipo').eq('proyecto_id', p.id));
-  return ['plano', 'referencia'].filter(t => !arch.some(a => a.tipo === t));
+  return ['plano'].filter(t => !arch.some(a => a.tipo === t));
 }
+// Lo opcional que el proyecto no tiene: sirve para avisar de qué se queda sin comprobar
+async function faltaOpcionalProyecto(p) {
+  const arch = await pedir(db.from('proyecto_archivos').select('tipo').eq('proyecto_id', p.id));
+  const { data: pr } = await db.from('proyectos').select('rubrica_puntos').eq('id', p.id).maybeSingle();
+  const { count: apartados } = await db.from('rubrica_apartados').select('id', { count: 'exact', head: true }).eq('proyecto_id', p.id);
+  const conRubrica = !!(pr?.rubrica_puntos && Object.keys(pr.rubrica_puntos).length) || apartados > 0;
+  return ['referencia', 'rubrica'].filter(t => t === 'rubrica' ? !conRubrica : !arch.some(a => a.tipo === t));
+}
+// Lo que pasa cuando falta algo opcional, en palabras normales
+const SIN_OPCIONAL = {
+  referencia: 'Sin modelo de referencia no se pueden comprobar las medidas de las piezas ni dar nota: se mira cómo está hecho el trabajo (bocetos, pasos, datos) y la IA lo compara con el plano.',
+  rubrica: 'Sin rúbrica la nota se pone con la rúbrica general, no con la de este proyecto.'
+};
 // Comprueba lo elegido en el formulario antes de subir nada. Devuelve el problema, o '' si todo está bien.
 function problemaArchivos(f, obligatorios) {
   for (const tipo of ['plano', 'referencia', 'rubrica']) {
@@ -93,7 +107,7 @@ async function subirCamposBase(f, proyecto, hechos, boton) {
 // Falta el plano o el modelo: se piden aquí (se suben una vez y valen para todos los alumnos) y se sigue con lo que fuera
 function subirBaseProyecto(proyecto, faltan, despues) {
   const f = h(`<form class="renombrar">
-    <p>Para corregir a un alumno, <b>${esc(proyecto.nombre)}</b> necesita ${faltan.includes('plano') && faltan.includes('referencia') ? 'su plano y su modelo de referencia' : faltan.includes('plano') ? 'su plano' : 'su modelo de referencia'}. Se suben <b>una sola vez</b>: después, cada alumno solo necesita su archivo.</p>
+    <p>Para corregir a un alumno, <b>${esc(proyecto.nombre)}</b> necesita su plano. Se suben <b>una sola vez</b>: después, cada alumno solo necesita su archivo.</p>
     <div class="campos"></div>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('subir', 'p')}Subir y seguir</button><button type="button" class="b">Cancelar</button></div></form>`);
@@ -160,10 +174,11 @@ function nuevaClase() {
 // Un proyecto nuevo dentro de una clase: nombre, plano y modelo de referencia (se suben una vez y valen para todos sus alumnos)
 function nuevoProyectoEn(grupo) {
   const f = h(`<form class="renombrar">
-    <p class="suave">El proyecto se crea dentro de <b>${esc(grupo.nombre)}</b>. El plano y el modelo de referencia se suben ahora, una sola vez: después, cada alumno solo necesita su archivo.</p>
+    <p class="suave">El proyecto se crea dentro de <b>${esc(grupo.nombre)}</b>. El plano se sube ahora, una sola vez: después, cada alumno solo necesita su archivo. El modelo de referencia y la rúbrica son opcionales: los puedes añadir cuando quieras.</p>
     <label>Nombre del proyecto<input type="text" name="nombre" maxlength="120" required autocomplete="off" spellcheck="false" placeholder="Por ejemplo: CINTA TRANSPORTADORA"></label>
     <div class="campos"></div>
     <p class="suave">El nombre del proyecto lo puedes cambiar siempre que quieras.</p>
+    <div class="alerta aviso-falta" role="alert" hidden></div>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('sumar', 'p')}Crear proyecto</button><button type="button" class="b">Cancelar</button></div></form>`);
   $('.campos', f).append(...['plano', 'referencia', 'rubrica'].map(campoArchivo));
@@ -171,6 +186,11 @@ function nuevoProyectoEn(grupo) {
   const decir = t => { error.textContent = t; error.hidden = false; };
   const textoCrear = crear.innerHTML;
   cancelar.onclick = () => $('#d-aviso').close();
+  // Si falta algo opcional, la primera vez se avisa de lo que se pierde; al pulsar otra vez se crea igualmente
+  const avisoFalta = $('.aviso-falta', f);
+  let avisado = false;
+  const quitarAviso = () => { if (!avisado) return; avisado = false; avisoFalta.hidden = true; crear.innerHTML = textoCrear; };
+  f.addEventListener('change', quitarAviso);
   // lo ya creado, por si hay que reintentar la subida sin duplicar nada
   let proy = null, ligado = false;
   const hechos = new Set();
@@ -178,8 +198,17 @@ function nuevoProyectoEn(grupo) {
     ev.preventDefault(); error.hidden = true;
     const nombre = limpiaNombre(f.nombre.value);
     if (!nombre && !proy) return decir('Escribe el nombre del proyecto.');
-    const mal = problemaArchivos(f, ['plano', 'referencia']);
+    const mal = problemaArchivos(f, ['plano']);
     if (mal) return decir(mal);
+    const sinEso = ['referencia', 'rubrica'].filter(t => !(f.elements[t]?.files || []).length);
+    if (sinEso.length && !avisado && !proy) {
+      avisoFalta.innerHTML = `${ico('aviso')}<span><b>Fíjate en lo que falta:</b><br>${sinEso.map(t => esc(SIN_OPCIONAL[t])).join('<br>')}<br>Puedes seguir y añadirlo más tarde.</span>`;
+      avisoFalta.hidden = false;
+      crear.innerHTML = `${ico('sumar', 'p')}Crear de todas formas`;
+      avisado = true;
+      avisoFalta.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     crear.disabled = true; cancelar.disabled = true;
     try {
       const B = await base(true);
@@ -201,7 +230,8 @@ function nuevoProyectoEn(grupo) {
     await base(true);
     const conRubrica = [...hechos].some(k => k.startsWith('rubrica|'));
     location.hash = conRubrica ? `#proyectos/${proy.id}/rubrica` : `#proyectos/${proy.id}`;
-    avisar(conRubrica ? 'Listo. Pulsa «Leer» y luego «Guardar los puntos» para que la rúbrica cuente en la nota.' : `Listo: «${proy.nombre}» ya tiene su plano y su modelo. Sube el archivo de cada alumno con «Subir entrega».`, 8000);
+    const sinModelo = ![...hechos].some(k => k.startsWith('referencia|'));
+    avisar(conRubrica ? 'Listo. Pulsa «Leer» y luego «Guardar los puntos» para que la rúbrica cuente en la nota.' : `Listo: «${proy.nombre}» ya tiene su plano${sinModelo ? '' : ' y su modelo'}. Sube el archivo de cada alumno con «Subir entrega».${sinModelo ? ' Se corregirá sin comprobar medidas hasta que añadas el modelo de referencia.' : ''}`, 9000);
   };
   dialogo(`Nuevo proyecto · ${grupo.nombre}`, f);
   f.nombre.focus();

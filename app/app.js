@@ -161,7 +161,7 @@ async function corregirEntrega() {
     ${clases.length
       ? `<label>Clase<select name="clase">${clases.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
          <label>Proyecto<select name="proyecto"></select></label>`
-      : '<p>Primero crea una clase y, dentro de ella, su primer proyecto (ahí se suben el plano y el modelo de referencia, una sola vez).</p>'}
+      : '<p>Primero crea una clase y, dentro de ella, su primer proyecto (ahí se sube el plano una sola vez; el modelo de referencia y la rúbrica son opcionales).</p>'}
     <div class="herramientas"><button type="submit" class="b p">${clases.length ? 'Seguir' : 'Crear una clase'}</button>
     ${PC ? '<a class="b" href="/#corregir">Elegir una carpeta de este ordenador</a>' : ''}</div></form>`);
   const llenarProyectos = () => {
