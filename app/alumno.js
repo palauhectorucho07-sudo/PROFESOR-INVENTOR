@@ -291,7 +291,20 @@ function panelFallos(e, d, pieza) {
 const MARCA_NIVEL = { grave: '🔴', medio: '🟠', leve: '🟡' };
 const unaLinea = s => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
 
+// Lo de una pieza dentro del documento de la corrección (para que la IA solo mire esa parte)
+function seccionDePieza(doc, nombre) {
+  const quita = s => String(s || '').toLowerCase().replace(/\s*\((p[aá]g|afecta)[^)]*\)/, '').replace(/\.(ipt|iam|idw|dwg)\s*$/, '').trim();
+  const q = quita(nombre), L = String(doc || '').split(/\r?\n/);
+  const i = L.findIndex(l => /^#{2,4}\s/.test(l) && quita(l.replace(/^#+\s*/, '')) === q);
+  if (i < 0) return '';
+  const nivel = L[i].match(/^#+/)[0].length;
+  let j = i + 1;
+  while (j < L.length && !(/^#{1,6}\s/.test(L[j]) && L[j].match(/^#+/)[0].length <= nivel)) j++;
+  return L.slice(i, j).join('\n').slice(0, 8000);
+}
+
 function bloqueFallo(it) {
+  if (it.bloque) return it.bloque.trim();
   const k = FALLO.includes(it.tipo) ? it.tipo : 'medio';
   return [`${MARCA_NIVEL[k]} **${k.toUpperCase()} — ${unaLinea(it.titulo).replace(/[.\s]+$/, '')}.**`,
     it.pasa && `- **Qué pasa:** ${unaLinea(it.pasa)}`, it.donde && `- **Dónde verlo:** ${unaLinea(it.donde)}`, it.arreglo && `- **Cómo arreglarlo:** ${unaLinea(it.arreglo)}`].filter(Boolean).join('\n');
@@ -308,19 +321,20 @@ function ponerFallosEnDoc(doc, seccion, items) {
   return L.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n');
 }
 
-// Los fallos que pone la profesora van tal como ella los escribe (sin IA: es gratis, al instante y no se cambia lo que dijo).
-// Además se guarda como lección, y la IA la tendrá en cuenta en las próximas correcciones.
+// La profesora dice qué fallo no se ha visto: la IA mira solo esa parte (corregir_ia con «foco») y lo escribe bien; si no puede,
+// se añade tal como lo escribió. Además se guarda como lección, y la IA la tendrá en cuenta en las próximas correcciones.
 function seHaEscapado(e, d) {
   const piezas = d.filas.filter(f => f.pieza);
   const f = h(`<form class="renombrar">
-    <p>Escribe el fallo que has visto y no está. Se añade a la corrección <b>tal como lo escribas</b>, y la próxima vez lo buscaré yo.</p>
+    <p>Escribe el fallo que has visto y no está. Yo vuelvo a mirar <b>solo esa parte</b> con lo que me cuentas, lo explico bien y lo añado a la corrección. La próxima vez lo buscaré yo.</p>
     <label>¿En qué pieza?<select name="pieza"><option value="">En toda la entrega (varias piezas)</option>${piezas.map((p, i) => `<option value="${i}">${esc(p.nombre)}</option>`).join('')}</select></label>
     <label>¿Qué falla y dónde?<textarea name="texto" maxlength="600" rows="4" required placeholder="Por ejemplo: el agujero de la derecha está a 20 mm y el plano dice 25 mm"></textarea></label>
     <label>¿Qué importancia tiene?<select name="gravedad"><option value="grave">Grave</option><option value="medio" selected>Media</option><option value="leve">Leve</option></select></label>
     <label>¿Cómo se arregla? (opcional)<textarea name="arreglo" maxlength="400" rows="2" placeholder="Por ejemplo: poner 25 mm en la cota"></textarea></label>
+    <label class="casilla-ia"><input type="checkbox" name="ia" checked><span>Que la IA mire esa parte y lo explique bien <small>(unos céntimos; si no puede, se añade tal como lo escribas)</small></span></label>
     <p class="suave">La nota no cambia sola: si hace falta, usa «Cambiar la nota».</p>
     <p class="error" role="alert" hidden></p>
-    <div class="herramientas"><button type="submit" class="b p">Añadir a la corrección</button><button type="button" class="b">Cancelar</button></div></form>`);
+    <div class="herramientas"><button type="submit" class="b p">Revisar y añadir a la corrección</button><button type="button" class="b">Cancelar</button></div></form>`);
   const error = $('.error', f), [enviar, cancelar] = $$('.herramientas button', f);
   cancelar.onclick = () => $('#d-aviso').close();
   f.onsubmit = async ev => {
@@ -332,14 +346,34 @@ function seHaEscapado(e, d) {
     const nivel = f.gravedad.value;
     const frase = (texto.match(/^[\s\S]{12,}?[.!?](?=\s|$)/) || [texto])[0];
     const tuyo = { tipo: nivel, titulo: frase.length > 140 ? frase.slice(0, 137) + '…' : frase, pasa: texto === frase ? '' : texto, donde: '', arreglo: unaLinea(f.arreglo.value) };
-    enviar.disabled = true;
+    enviar.disabled = true; cancelar.disabled = true;
+    const textoBoton = enviar.textContent;
+    // La IA mira solo esa parte (la pieza) con lo que ha visto la profesora; si no puede, se añade tal como lo escribió
+    let bloque = '', nivelFinal = nivel, sinIA = '';
+    if (f.ia.checked) {
+      enviar.textContent = 'La IA está mirando esa parte…';
+      try {
+        const cuerpo = { documento: fila ? seccionDePieza(d.doc, fila.nombre) : '', entrega_id: e.id,
+          foco: { pieza: fila ? fila.nombre : '', texto: [texto, f.arreglo.value.trim() && `Cómo se arregla, según el profesor: ${unaLinea(f.arreglo.value)}`].filter(Boolean).join(' '), gravedad: nivel } };
+        const { data, error: eIA } = await db.functions.invoke('corregir_ia', { body: cuerpo });
+        if (eIA || !data?.texto) {
+          let motivo = '';
+          try { motivo = (await eIA.context.json()).error || ''; } catch { /* sin detalle */ }
+          throw new Error(motivo || 'La IA no ha podido ahora.');
+        }
+        bloque = String(data.texto).replace(/^```\w*\s*|\s*```$/g, '').trim();
+        const m = bloque.match(/^\s*(?:🔴|🟠|🟡)\s*\*\*\s*(GRAVE|MEDIO|LEVE)/u);
+        if (m) nivelFinal = m[1].toLowerCase();
+      } catch (err) { sinIA = err.message; bloque = ''; }
+    }
+    enviar.textContent = textoBoton;
     try {
       await apuntarLeccion(d.corr, { tipo: 'comentario', pieza: fila ? fila.nombre : null, texto: `Se te escapó un fallo${fila ? ' en la pieza ' + fila.nombre : ''}: ${texto}. Revísalo y márcalo también en casos iguales.` });
-      const campo = { grave: 'graves', medio: 'medios', leve: 'leves' }[nivel];
-      await guardarCorreccion(d.corr.id, { documento_md: ponerFallosEnDoc(d.doc, fila ? fila.nombre : 'Revisión de la profesora', [tuyo]), [campo]: (d.corr[campo] || 0) + 1 });
-    } catch (err) { enviar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+      const campo = { grave: 'graves', medio: 'medios', leve: 'leves' }[nivelFinal];
+      await guardarCorreccion(d.corr.id, { documento_md: ponerFallosEnDoc(d.doc, fila ? fila.nombre : 'Revisión de la profesora', [bloque ? { bloque } : tuyo]), [campo]: (d.corr[campo] || 0) + 1 });
+    } catch (err) { enviar.disabled = false; cancelar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
     $('#d-aviso').close();
-    avisar('Fallo añadido. Lo buscaré en las próximas correcciones.', 7000);
+    avisar(sinIA ? `Fallo añadido tal como lo escribiste (la IA no pudo: ${sinIA}). Lo buscaré en las próximas correcciones.` : bloque ? 'Fallo revisado por la IA y añadido. Lo buscaré en las próximas correcciones.' : 'Fallo añadido. Lo buscaré en las próximas correcciones.', 8000);
   };
   dialogo('Añadir un fallo que no he visto', f);
   f.texto.focus();

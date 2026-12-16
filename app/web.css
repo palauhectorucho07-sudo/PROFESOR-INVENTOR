@@ -707,3 +707,10 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 .filtro-pieza .texto b { font-size: 16px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .filtro-pieza .texto small { color: var(--suave); font-size: 13px; }
 .alerta .b { margin-left: auto; flex: none; }
+
+/* Casilla «que la IA mire esa parte» */
+.renombrar label.casilla-ia { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 500; cursor: pointer; }
+.renombrar label.casilla-ia input { margin-top: 3px; flex: none; width: auto; }
+.renombrar label.casilla-ia small { display: block; color: var(--suave, #666); font-weight: 400; }
+
+@media (max-width: 420px) { .pestanas { gap: 2px; } .pestanas a, .pestanas button { padding: 0 10px; } }

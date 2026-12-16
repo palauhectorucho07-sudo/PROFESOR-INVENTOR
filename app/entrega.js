@@ -32,8 +32,9 @@ async function trasPedir(texto) {
 
 // Otra corrección de una entrega ya subida (por ejemplo, después de cambiar los puntos de la rúbrica).
 // e = la entrega, con su proyecto y su alumno. La corrección anterior queda en el Historial.
-function volverACorregir(e) {
+function volverACorregir(e, yaSubida = false) {
   const f = h(`<form class="renombrar">
+    ${yaSubida ? `<p class="alerta" role="note">${ico('info')}<span>Ese archivo <b>ya estaba subido</b>: es la entrega de <b>${esc(e.quien)}</b>${e.proyecto ? ` en «${esc(e.proyecto.nombre)}»` : ''}. No se sube otra vez, para no tener el mismo trabajo dos veces.</span></p>` : ''}
     <p>Se hará una corrección nueva de <b>${esc(e.quien)}</b> con los puntos y los archivos que tiene ahora el proyecto. La anterior queda en el Historial.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">Volver a corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
@@ -134,7 +135,7 @@ async function subirEntrega(proyecto) {
       return decir(err.message);
     }
     $('#d-aviso').close();
-    if (repetida?.ruta_almacen) return volverACorregir(repetida);
+    if (repetida?.ruta_almacen) return volverACorregir(repetida, true);
     if (repetida) return dialogo('Subir entrega', h('<p>Esta misma entrega ya está subida.</p>'));
     await trasPedir(alumnoCreado ? `Entrega subida${escrito ? ' de ' + escrito : ' como ' + alumno.codigo}.` : 'Entrega subida.');
   };
