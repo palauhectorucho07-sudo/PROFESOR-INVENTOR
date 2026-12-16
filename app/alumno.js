@@ -315,6 +315,14 @@ function panelFallos(e, d) {
   const todos = d.filas.flatMap(f => f.errores.filter(x => x.tipo !== 'nota').map(x => ({ ...x, fila: f })))
     .sort((a, b) => NIVELES.findIndex(n => n[0] === nivelDe(a.tipo)) - NIVELES.findIndex(n => n[0] === nivelDe(b.tipo)));
   const caja = panel('Todos los fallos', 'aviso');
+  if (!todos.length && /CORRECCI.N PARADA/.test(d.doc || '')) {
+    // Corrección parada (el plano y la referencia no coinciden): todavía no se ha mirado nada del alumno
+    const lineas = String(d.doc).split(/\r?\n/).filter(l => /^\s*-\s/.test(l)).map(l => l.replace(/^\s*-\s*/, '').replace(/^\p{Extended_Pictographic}️?\s*/u, ''));
+    caja.append(h(`<div class="sin-fallos">${ico('aviso', 'g')}<p><b>Todavía no se ha corregido nada del alumno.</b> El plano de la profesora y la pieza de referencia no dicen lo mismo:</p></div>`));
+    if (lineas.length) caja.append(h(`<ul class="md">${lineas.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`));
+    caja.append(h('<p class="md">Arregla el plano o la referencia y vuelve a corregir. Si están bien así, vuelve a corregir sin cambiar nada y se corregirá contra la referencia.</p>'));
+    return caja;
+  }
   if (!todos.length) {
     caja.append(h(`<div class="sin-fallos">${ico('ok', 'g')}<p>La corrección no marca ningún fallo.</p></div>`));
     return caja;
