@@ -680,3 +680,9 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 }
 .fallo .casilla { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 560; color: var(--suave); cursor: pointer; }
 .fallo .casilla input { display: inline-block; width: auto; margin: 0; }
+
+/* Acciones de cada fallo y botón para añadir uno que no está */
+.fallo-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.fallos-anadir { margin-top: 16px; display: flex; }
+.fallos-anadir .b { width: 100%; justify-content: center; }
+@media (min-width: 640px) { .fallos-anadir .b { width: auto; } }

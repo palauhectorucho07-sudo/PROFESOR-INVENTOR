@@ -285,7 +285,7 @@ function barraProfe(d, e) {
   const borrador = d.corr.estado === 'borrador';
   const el = h(`<div class="herramientas" style="margin-bottom:14px">
     <span class="insig ${borrador ? 'aviso' : 'ok'}">${ico(borrador ? 'reloj' : 'check')}${borrador ? 'Borrador' : 'Definitiva'}</span>
-    <button type="button" class="b" title="Si no he visto un fallo, cuéntamelo y reviso solo esa parte">${ico('buscar', 'p')}Se te ha escapado algo</button>
+    <button type="button" class="b" title="Si no he visto un fallo, escríbelo y lo añado">${ico('buscar', 'p')}Se te ha escapado algo</button>
     <button type="button" class="b">Cambiar la nota</button>
     <button type="button" class="b">Añadir comentario</button>
     <button type="button" class="b${borrador ? ' p' : ''}" title="${borrador ? 'Das por buena la corrección: se aprende para las próximas' : ''}">${borrador ? 'Está bien: dar por definitiva' : 'Volver a borrador'}</button></div>`);
@@ -311,6 +311,13 @@ function barraProfe(d, e) {
 const NIVELES = [['grave', 'Graves'], ['medio', 'Medios'], ['leve', 'Leves'], ['otro', 'Por comprobar']];
 const nivelDe = t => FALLO.includes(t) ? t : 'otro';
 
+// Botón grande dentro del panel de fallos: la profesora ve un fallo que no está y lo añade
+function botonAnadirFallo(e, d) {
+  const b = h(`<div class="fallos-anadir"><button type="button" class="b">${ico('buscar', 'p')}He visto un fallo que no está: añadirlo</button></div>`);
+  $('button', b).onclick = () => seHaEscapado(e, d);
+  return b;
+}
+
 function panelFallos(e, d) {
   const todos = d.filas.flatMap(f => f.errores.filter(x => x.tipo !== 'nota').map(x => ({ ...x, fila: f })))
     .sort((a, b) => NIVELES.findIndex(n => n[0] === nivelDe(a.tipo)) - NIVELES.findIndex(n => n[0] === nivelDe(b.tipo)));
@@ -325,6 +332,7 @@ function panelFallos(e, d) {
   }
   if (!todos.length) {
     caja.append(h(`<div class="sin-fallos">${ico('ok', 'g')}<p>La corrección no marca ningún fallo.</p></div>`));
+    if (d.corr && d.corr.estado !== 'superada') caja.append(botonAnadirFallo(e, d));
     return caja;
   }
   const cuenta = k => todos.filter(x => nivelDe(x.tipo) === k).length;
@@ -351,14 +359,23 @@ function panelFallos(e, d) {
       ? `<a class="fallo-pieza" href="#alumno/${esc(e.id)}/piezas/${encodeURIComponent(f.nombre)}" title="Ver esta pieza">${miniPieza(f.nombre, f.pieza.descripcion, f.pieza.part_number)}<span>${esc(f.nombre)}</span></a>`
       : `<span class="fallo-pieza">${f.general ? `<span class="mini-pieza">${ico('capas')}</span>` : ''}<span>${esc(f.general ? 'Toda la entrega' : f.nombre)}</span></span>`;
     const datos = dato('info', 'Por qué', x.pasa) + dato('buscar', 'Dónde verlo', x.donde) + dato('birrete', 'Cómo corregirlo', x.arreglo);
-    rejilla.append(h(`<article class="fallo" data-n="${nivelDe(x.tipo)}" style="--c:${t.c};--i:${Math.min(i, 12)}">
+    const puedoEditar = d.corr && d.corr.estado !== 'superada' && FALLO.includes(x.tipo);
+    const tarjeta = h(`<article class="fallo" data-n="${nivelDe(x.tipo)}" style="--c:${t.c};--i:${Math.min(i, 12)}">
       <header><span class="fallo-nivel">${esc(t.n)}</span>${dueno}</header>
       <h3>${esc(enTexto(x.titulo))}</h3>
       ${x.resto ? `<div class="md fallo-resto">${markdown(x.resto)}</div>` : ''}
-      ${datos ? `<dl>${datos}</dl>` : ''}</article>`));
+      ${datos ? `<dl>${datos}</dl>` : ''}
+      ${puedoEditar ? '<footer class="fallo-acciones"><button type="button" class="b chico">Cambiar</button><button type="button" class="b chico plano">No es un fallo</button></footer>' : ''}</article>`);
+    if (puedoEditar) {
+      const [cambiar, quitar] = $$('.fallo-acciones button', tarjeta), item = { ...x, grupo: f.nombre };
+      cambiar.onclick = () => cambiarFallo(d.corr, d.doc, item);
+      quitar.onclick = () => noEsFallo(d.corr, d.doc, item, quitar);
+    }
+    rejilla.append(tarjeta);
   });
   pinta();
   caja.append(chips, rejilla);
+  if (d.corr && d.corr.estado !== 'superada') caja.append(botonAnadirFallo(e, d));
   return caja;
 }
 
@@ -383,130 +400,83 @@ function ponerFallosEnDoc(doc, seccion, items) {
   return L.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n');
 }
 
-// Un documento pequeño con SOLO esa pieza (sus datos de Inventor y lo que ya decía la corrección) y lo que dice la profesora
-function documentoParaRevisar(e, d, fila, texto) {
-  const L = [`# ${e.proyecto?.nombre || 'Proyecto'} — ${e.codigo || 'alumno'} — ${new Date().toISOString().slice(0, 10)}`, ''];
-  if (fila) {
-    const p = fila.pieza;
-    L.push(`## Análisis de Inventor de la pieza ${fila.nombre}`, '',
-      ...[p.part_number && `- Nº de pieza: ${p.part_number}`, p.descripcion && `- Descripción: ${p.descripcion}`, p.material && `- Material: ${p.material}`,
-        p.volumen_cm3 != null && `- Volumen: ${nota(p.volumen_cm3)} cm³`, p.n_operaciones != null && `- Operaciones: ${p.n_operaciones}`].filter(Boolean),
-      ...(p.avisos?.length ? ['- Avisos del análisis automático:', ...p.avisos.map(a => `  - ${unaLinea(a)}`)] : []), '');
-  }
-  const ya = (fila ? fila.errores : d.filas.flatMap(f => f.errores)).filter(x => FALLO.includes(x.tipo));
-  L.push(`## Lo que la corrección ya decía${fila ? ' de esta pieza' : ''}`, '', ...(ya.length ? ya.slice(0, 40).map(x => `- ${x.tipo}: ${enTexto(x.titulo)}`) : ['- Nada.']), '',
-    '## REVISIÓN QUE PIDE LA PROFESORA', '',
-    `La profesora dice que en ${fila ? 'la pieza ' + fila.nombre : 'la entrega'} se ha escapado esto: «${texto}».`,
-    'Comprueba SOLO ese punto con el análisis y el plano. Si es un fallo de verdad, escríbelo con su gravedad y el formato pedido. No repitas lo que la corrección ya decía ni revises nada más. Si no puedes comprobarlo, ponlo en «⚠ Por comprobar».');
-  return L.join('\n');
-}
-
-// La IA a veces deja una línea en blanco entre el título de un fallo y sus «Qué pasa / Dónde / Cómo»: el lector las separaría
-function sinHuecos(texto) {
-  const L = String(texto || '').split(/\r?\n/), out = [];
-  let dentro = false;
-  L.forEach((l, i) => {
-    if (/^\s*(?:[-*]\s+|\d+\.\s+)?(🔴|🟠|🟡)/u.test(l)) dentro = true;
-    else if (/^#{1,6}\s/.test(l)) dentro = false;
-    if (!l.trim() && dentro) {
-      const sig = L.slice(i + 1).find(x => x.trim());
-      if (sig && /^\s*[-*]\s/.test(sig) && !/^\s*[-*]?\s*(🔴|🟠|🟡|⚠|🟢)/u.test(sig)) return;
-    }
-    out.push(l);
-  });
-  return out.join('\n');
-}
-
-async function pedirRevision(entregaId, documento) {
-  const { data: { session } } = await db.auth.getSession();
-  const ctl = new AbortController(), tope = setTimeout(() => ctl.abort(), 170000);
-  try {
-    const r = await fetch(`${db.supabaseUrl}/functions/v1/corregir_ia`, {
-      method: 'POST', signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json', apikey: db.supabaseKey, Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ documento, entrega_id: entregaId })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `No se ha podido revisar (${r.status}).`);
-    return j.texto || '';
-  } catch (err) {
-    throw new Error(err.name === 'AbortError' ? 'La revisión ha tardado demasiado. Prueba otra vez.' : err.message);
-  } finally { clearTimeout(tope); }
-}
-
+// Los fallos que pone la profesora van tal como ella los escribe (sin IA: es gratis, al instante y no se cambia lo que dijo).
+// Además se guarda como lección, y la IA la tendrá en cuenta en las próximas correcciones.
 function seHaEscapado(e, d) {
   const piezas = d.filas.filter(f => f.pieza);
   const f = h(`<form class="renombrar">
-    <p>Cuéntame qué no he visto. Reviso <b>solo esa parte</b>; el resto de la corrección no cambia.</p>
+    <p>Escribe el fallo que has visto y no está. Se añade a la corrección <b>tal como lo escribas</b>, y la próxima vez lo buscaré yo.</p>
     <label>¿En qué pieza?<select name="pieza"><option value="">En toda la entrega (varias piezas)</option>${piezas.map((p, i) => `<option value="${i}">${esc(p.nombre)}</option>`).join('')}</select></label>
     <label>¿Qué falla y dónde?<textarea name="texto" maxlength="600" rows="4" required placeholder="Por ejemplo: el agujero de la derecha está a 20 mm y el plano dice 25 mm"></textarea></label>
-    <label>¿Qué importancia tiene?<select name="gravedad"><option value="">Que lo decida la revisión</option><option value="grave">Grave</option><option value="medio">Media</option><option value="leve">Leve</option></select></label>
-    <p class="suave">Gasta una revisión de IA y tarda un minuto. Lo que me cuentes me ayuda a corregir mejor las próximas.</p>
+    <label>¿Qué importancia tiene?<select name="gravedad"><option value="grave">Grave</option><option value="medio" selected>Media</option><option value="leve">Leve</option></select></label>
+    <label>¿Cómo se arregla? (opcional)<textarea name="arreglo" maxlength="400" rows="2" placeholder="Por ejemplo: poner 25 mm en la cota"></textarea></label>
+    <p class="suave">La nota no cambia sola: si hace falta, usa «Cambiar la nota».</p>
     <p class="error" role="alert" hidden></p>
-    <div class="propuesta" hidden></div>
-    <div class="herramientas"><button type="submit" class="b p">Revisar esa parte</button><button type="button" class="b">Cancelar</button></div></form>`);
-  const error = $('.error', f), propuesta = $('.propuesta', f), [enviar, cancelar] = $$('.herramientas button', f);
-  const cerrar = () => $('#d-aviso').close();
-  let leccionId = null, aceptado = false;
-  const borrarLeccion = () => { if (leccionId && !aceptado) db.from('lecciones').delete().eq('id', leccionId).then(() => {}, () => {}); };
-  $('#d-aviso').addEventListener('close', borrarLeccion, { once: true });
-  cancelar.onclick = cerrar;
+    <div class="herramientas"><button type="submit" class="b p">Añadir a la corrección</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('.herramientas button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
   f.onsubmit = async ev => {
     ev.preventDefault();
-    error.hidden = true; propuesta.hidden = true;
+    error.hidden = true;
     const texto = unaLinea(f.texto.value);
     if (!texto) return;
     const fila = f.pieza.value === '' ? null : piezas[Number(f.pieza.value)];
     const nivel = f.gravedad.value;
-    enviar.disabled = true; enviar.textContent = 'Mirando solo esa parte…';
-    let nuevos = [];
-    try {
-      // la lección va primero: la IA la lee y manda sobre lo demás. Si al final no se añade nada, se borra.
-      borrarLeccion(); leccionId = null;
-      const { data, error: eL } = await db.from('lecciones').insert({ proyecto_id: d.corr.entrega?.proyecto_id ?? e.proyecto_id ?? null, correccion_id: d.corr.id, tipo: 'comentario',
-        pieza: fila ? fila.nombre.slice(0, 200) : null, texto: `Se te escapó un fallo${fila ? ' en la pieza ' + fila.nombre : ''}: ${texto}. Revísalo y márcalo también en casos iguales.`.slice(0, 4000) }).select('id');
-      if (!eL) leccionId = data?.[0]?.id ?? null;
-      const salida = await pedirRevision(e.id, documentoParaRevisar(e, d, fila, texto));
-      const yaEstan = new Set((fila ? fila.errores : d.filas.flatMap(x => x.errores)).map(x => norm(enTexto(x.titulo))));
-      nuevos = window.Correccion.analizar(sinHuecos(salida)).grupos.flatMap(g => g.items).filter(x => FALLO.includes(x.tipo) && !yaEstan.has(norm(enTexto(x.titulo))))
-        .slice(0, 3).map(x => ({ ...x, tipo: nivel || x.tipo }));
-    } catch (err) {
-      enviar.disabled = false; enviar.textContent = 'Revisar esa parte';
-      error.textContent = err.message; error.hidden = false;
-      return;
-    }
     const frase = (texto.match(/^[\s\S]{12,}?[.!?](?=\s|$)/) || [texto])[0];
-    const tuyo = { tipo: nivel || 'medio', titulo: frase.length > 140 ? frase.slice(0, 137) + '…' : frase, pasa: texto === frase ? '' : texto, donde: '', arreglo: '' };
-    const anadir = async items => {
-      aceptado = true;
-      try {
-        const cambio = { documento_md: ponerFallosEnDoc(d.doc, fila ? fila.nombre : 'Revisión de la profesora', items) };
-        for (const it of items) { const c = { grave: 'graves', medio: 'medios', leve: 'leves' }[it.tipo]; if (c) cambio[c] = (cambio[c] ?? d.corr[c] ?? 0) + 1; }
-        await guardarCorreccion(d.corr.id, cambio);
-      } catch (err) { aceptado = false; error.textContent = err.message; error.hidden = false; return; }
-      cerrar();
-      avisar('Añadido a la corrección. La nota no cambia sola: si hace falta, usa «Cambiar la nota».', 8000);
-    };
-    const nivelTxt = it => window.Correccion.TIPOS[it.tipo]?.n || '';
-    propuesta.replaceChildren(
-      h(nuevos.length ? '<p><b>Esto es lo que he visto en esa parte.</b> Marca lo que quieras añadir:</p>' : '<p><b>He revisado esa parte y no veo ese fallo</b> en los datos de Inventor ni en el plano. Tú tienes la última palabra.</p>'),
-      ...nuevos.map((it, i) => h(`<article class="fallo" style="--c:${window.Correccion.TIPOS[it.tipo]?.c || '#8b90a0'}"><header><span class="fallo-nivel">${esc(nivelTxt(it))}</span><label class="casilla"><input type="checkbox" class="elegir"${i === 0 ? ' checked' : ''}><span>Añadir</span></label></header><h3>${esc(enTexto(it.titulo))}</h3>${it.pasa ? `<p class="suave">${esc(unaLinea(it.pasa))}</p>` : ''}${it.arreglo ? `<p class="suave"><b>Cómo corregirlo:</b> ${esc(unaLinea(it.arreglo))}</p>` : ''}</article>`)));
-    const botones = h('<div class="herramientas"></div>');
-    const principal = h(`<button type="button" class="b p">${nuevos.length ? 'Añadir a la corrección' : 'Añadirlo como lo has escrito'}</button>`);
-    principal.onclick = () => {
-      const elegidos = nuevos.filter((_, i) => $$('input.elegir', propuesta)[i]?.checked);
-      if (nuevos.length && !elegidos.length) { error.textContent = 'Marca al menos un fallo para añadir.'; error.hidden = false; return; }
-      error.hidden = true; principal.disabled = true;
-      anadir(nuevos.length ? elegidos : [tuyo]).finally(() => { principal.disabled = false; });
-    };
-    botones.append(principal);
-    if (nuevos.length) { const mio = h('<button type="button" class="b">Mejor añadir lo que escribí yo</button>'); mio.onclick = () => anadir([tuyo]); botones.append(mio); }
-    propuesta.append(botones);
-    propuesta.hidden = false;
-    enviar.hidden = true; cancelar.textContent = 'Cerrar sin añadir';
+    const tuyo = { tipo: nivel, titulo: frase.length > 140 ? frase.slice(0, 137) + '…' : frase, pasa: texto === frase ? '' : texto, donde: '', arreglo: unaLinea(f.arreglo.value) };
+    enviar.disabled = true;
+    try {
+      await apuntarLeccion(d.corr, { tipo: 'comentario', pieza: fila ? fila.nombre : null, texto: `Se te escapó un fallo${fila ? ' en la pieza ' + fila.nombre : ''}: ${texto}. Revísalo y márcalo también en casos iguales.` });
+      const campo = { grave: 'graves', medio: 'medios', leve: 'leves' }[nivel];
+      await guardarCorreccion(d.corr.id, { documento_md: ponerFallosEnDoc(d.doc, fila ? fila.nombre : 'Revisión de la profesora', [tuyo]), [campo]: (d.corr[campo] || 0) + 1 });
+    } catch (err) { enviar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+    $('#d-aviso').close();
+    avisar('Fallo añadido. Lo buscaré en las próximas correcciones.', 7000);
   };
-  dialogo('Se te ha escapado algo', f);
+  dialogo('Añadir un fallo que no he visto', f);
   f.texto.focus();
+}
+
+// Cambiar un fallo ya puesto: lo que dice y su importancia
+const EMOJI_NIVEL = { grave: '🔴', medio: '🟠', leve: '🟡' };
+function cambiarFallo(corr, doc, item) {
+  const norm = s => String(s).replace(/[\r️]/g, '').trim();
+  const L = String(doc || '').split('\n'), l0 = norm((item.lineas || [])[0] || '');
+  const i = l0 ? L.findIndex(l => norm(l).endsWith(l0)) : -1;
+  const cr = i >= 0 && /\r$/.test(L[i]) ? '\r' : '';
+  const m = i >= 0 ? L[i].replace(/\r$/, '').match(/^(.*?)(?:🔴|🟠|🟡)?️?\s*\*\*\s*(GRAVE|MEDIO|LEVE)\s*[—–-]\s*(.*?)\*\*\s*$/u) : null;
+  const f = h(`<form class="renombrar">
+    <label>Qué falla<textarea name="titulo" maxlength="300" rows="3" required></textarea></label>
+    <label>Importancia<select name="gravedad"><option value="grave">Grave</option><option value="medio">Media</option><option value="leve">Leve</option></select></label>
+    <p class="suave">La nota no cambia sola: si hace falta, usa «Cambiar la nota». Lo que cambies me ayuda a corregir mejor las próximas.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [enviar, cancelar] = $$('.herramientas button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
+  const antes = m ? m[2].toLowerCase() : (FALLO.includes(item.tipo) ? item.tipo : 'medio');
+  f.titulo.value = m ? m[3].replace(/[.\s]+$/, '') : unaLinea(item.titulo);
+  f.gravedad.value = antes;
+  if (!m) { error.textContent = 'Este fallo está escrito de otra forma y no se puede cambiar desde aquí. Usa «No es un fallo» y «Añadir un fallo».'; error.hidden = false; enviar.disabled = true; }
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const titulo = unaLinea(f.titulo.value).replace(/[.\s]+$/, ''), nivel = f.gravedad.value;
+    if (!titulo || !m) return;
+    L[i] = `${m[1]}${EMOJI_NIVEL[nivel]} **${nivel.toUpperCase()} — ${titulo}.**${cr}`;
+    const cambio = { documento_md: L.join('\n') };
+    if (nivel !== antes) {
+      const de = { grave: 'graves', medio: 'medios', leve: 'leves' };
+      cambio[de[antes]] = Math.max(0, (corr[de[antes]] || 0) - 1); cambio[de[nivel]] = (corr[de[nivel]] || 0) + 1;
+    }
+    enviar.disabled = true;
+    try {
+      await apuntarLeccion(corr, { tipo: 'comentario', pieza: item.grupo, texto: `El profesor ha cambiado un fallo: «${unaLinea(item.titulo)}» (${antes}) → «${titulo}» (${nivel}).` });
+      await guardarCorreccion(corr.id, cambio);
+    } catch (err) { enviar.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+    $('#d-aviso').close();
+    avisar('Fallo cambiado.');
+  };
+  dialogo('Cambiar el fallo', f);
+  f.titulo.focus();
 }
 
 const SIN_CORREGIR = 'Esta entrega todavía no tiene corrección. La hace el PC con Inventor: mira cómo va en «Trabajos del PC».';
