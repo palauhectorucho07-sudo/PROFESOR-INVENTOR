@@ -58,19 +58,26 @@ function volverACorregir(e) {
   dialogo('Volver a corregir', f);
 }
 
-// proyecto = { id, nombre, clave }
+// proyecto = { id, nombre, clave, grupo }
 async function subirEntrega(proyecto) {
   const B = await base();
-  const alumnos = [...B.alumnos].sort((a, b) => quienEs(a).localeCompare(quienEs(b), 'es', { numeric: true }));
-  const nuevoCodigo = siguienteCodigoWeb(alumnos);
+  // Antes del primer alumno, el proyecto necesita su plano y su modelo de referencia (una sola vez)
+  const faltan = await faltaBaseProyecto(proyecto).catch(() => []);
+  if (faltan.length) return subirBaseProyecto(proyecto, faltan, () => subirEntrega(proyecto));
+  const clase = proyecto.grupo || null;
+  // los alumnos que se ofrecen al escribir: los de la clase del proyecto (o todos, si no tiene clase)
+  const alumnos = [...B.alumnos].filter(a => !clase || a.grupo_id === clase.id || !a.grupo_id).sort((a, b) => quienEs(a).localeCompare(quienEs(b), 'es', { numeric: true }));
+  const nuevoCodigo = siguienteCodigoWeb(B.alumnos);
   const f = h(`<form class="renombrar">
-    <p class="suave">El archivo se guarda en tu espacio privado. El PC con Inventor lo analiza y aquí aparece el resultado. El nombre del archivo no se sube: aquí solo se ve el código del alumno.</p>
-    <label>Entrega del alumno (.zip, hasta 50 MB)<input type="file" name="archivo" accept=".zip,application/zip" required></label>
-    <label>Estudiante<select name="alumno"><option value="">Sin asignar</option><option value="nuevo">Alumno nuevo: ${nuevoCodigo}</option>${alumnos.map(a => `<option value="${esc(a.id)}">${esc(quienEs(a))}${a.nombre ? ` (${esc(a.codigo)})` : ''}${B.G.get(a.grupo_id) ? ' · ' + esc(B.G.get(a.grupo_id).nombre) : ''}</option>`).join('')}</select></label>
-    <p class="suave">Si creas uno nuevo, luego puedes ponerle nombre con el lápiz de su página.</p>
+    <p class="suave">${clase ? `Clase <b>${esc(clase.nombre)}</b>. ` : ''}El plano y el modelo de <b>${esc(proyecto.nombre)}</b> ya están guardados: aquí solo hace falta el archivo del alumno. Se guarda en tu espacio privado y el PC con Inventor lo analiza.</p>
+    <div class="campo-archivo"></div>
+    <label>Nombre del alumno<input type="text" name="alumno" list="alumnos-lista" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Escribe el nombre (por ejemplo: Ana García)"></label>
+    <datalist id="alumnos-lista">${alumnos.filter(a => a.nombre).map(a => `<option value="${esc(a.nombre)}"></option>`).join('')}</datalist>
+    <p class="suave">Si ya existe un alumno con ese nombre se usa el suyo; si no, se crea. Si lo dejas vacío, se le pone un código (${nuevoCodigo}) y le pones el nombre después con el lápiz.</p>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('subir', 'p')}Subir y corregir</button><button type="button" class="b">Cancelar</button></div></form>`);
-  const error = $('.error', f), [enviar, cancelar] = $$('button', f);
+  $('.campo-archivo', f).append(zonaArchivo({ nombre: 'archivo', accept: '.zip,application/zip', texto: 'Suelta aquí el archivo del alumno', ayuda: 'o pulsa para elegirlo · .zip, hasta 50 MB' }));
+  const error = $('.error', f), [enviar, cancelar] = $$('.herramientas button', f);
   cancelar.onclick = () => $('#d-aviso').close();
   const decir = t => { error.textContent = t; error.hidden = false; };
 
@@ -78,11 +85,13 @@ async function subirEntrega(proyecto) {
     ev.preventDefault();
     error.hidden = true;
     const archivo = f.archivo.files[0];
-    if (!archivo) return decir('Elige el archivo .zip.');
+    if (!archivo) return decir('Suelta o elige el archivo .zip del alumno.');
     if (!/\.zip$/i.test(archivo.name)) return decir('Tiene que ser un .zip. Si es una sola pieza, mételo en un .zip.');
     if (archivo.size > MAX_ENTREGA) return decir('Pesa más de 50 MB y no cabe. Quita lo que no haga falta (OldVersions, copias…) y vuelve a comprimirlo.');
-    let alumno = alumnos.find(a => a.id === f.alumno.value) || null;
-    const crear = f.alumno.value === 'nuevo';
+    const escrito = limpiaNombre(f.alumno.value);
+    // un alumno que ya existe (por su nombre o por su código); si no, se crea
+    let alumno = escrito ? B.alumnos.find(a => (a.nombre || '').toLowerCase() === escrito.toLowerCase() || a.codigo.toLowerCase() === escrito.toLowerCase()) || null : null;
+    const crear = !alumno;
     enviar.disabled = true; cancelar.disabled = true;
     enviar.textContent = 'Subiendo…';
     let entregaId = null, ruta = null, alumnoCreado = null, repetida = null;
@@ -100,8 +109,9 @@ async function subirEntrega(proyecto) {
       if (ya) repetida = (await base(true)).E.get(ya.id);
       if (!ya) {
         if (crear) {
-          const { data: a, error: e0 } = await db.from('alumnos').insert({ codigo: nuevoCodigo }).select('id, codigo').single();
-          if (e0) throw new Error(e0.code === '23505' ? `El código ${nuevoCodigo} ya existe. Cierra y vuelve a abrir esta ventana.` : textoError(e0, 'No se ha podido crear el alumno.'));
+          const fila = { codigo: nuevoCodigo, ...(escrito ? { nombre: escrito } : {}), ...(clase ? { grupo_id: clase.id } : {}) };
+          const { data: a, error: e0 } = await db.from('alumnos').insert(fila).select('id, codigo').single();
+          if (e0) throw new Error(e0.code === '23505' ? 'Ya hay un alumno con ese nombre o código. Cierra y vuelve a abrir esta ventana.' : textoError(e0, 'No se ha podido crear el alumno.'));
           alumno = a; alumnoCreado = a.id;
         }
         const nombre = (alumno ? alumno.codigo : 'Entrega') + '.zip';
@@ -126,7 +136,7 @@ async function subirEntrega(proyecto) {
     $('#d-aviso').close();
     if (repetida?.ruta_almacen) return volverACorregir(repetida);
     if (repetida) return dialogo('Subir entrega', h('<p>Esta misma entrega ya está subida.</p>'));
-    await trasPedir(alumnoCreado ? `Entrega subida como ${alumno.codigo}.` : 'Entrega subida.');
+    await trasPedir(alumnoCreado ? `Entrega subida${escrito ? ' de ' + escrito : ' como ' + alumno.codigo}.` : 'Entrega subida.');
   };
-  dialogo('Subir entrega', f);
+  dialogo(`Subir entrega · ${proyecto.nombre}`, f);
 }

@@ -99,20 +99,22 @@ const estadoProyecto = t => !t.corr ? 'entregado' : t.corr.estado === 'borrador'
 const ESTADO_ALUMNO = { corregido: ['Corregido', 'ok', 'check', 0], revisar: ['Revisar', 'aviso', 'aviso', 1], entregado: ['Entregado', 'azul', 'subir', 2], sin: ['Pendiente', 'gris', 'reloj', 3] };
 const insigniaDe = (mapa, k) => { const [n, c, i] = mapa[k] || [k, 'gris', 'info']; return `<span class="insig ${c}">${ico(i)}${esc(n)}</span>`; };
 
+// La tarjeta de un proyecto (en la lista de proyectos y dentro de su clase)
+function fichaProyecto(B, p, conClase) {
+  const t = B.trabajos.filter(x => x.proyecto_id === p.id);
+  const hechas = t.filter(x => x.corr).length;
+  // la barra dice de un vistazo cuánto falta: negro lo corregido, gris lo que espera
+  return h(`<a class="ficha" href="#proyectos/${esc(p.id)}"><b>${ico('capas', 'g')}${esc(p.nombre)}</b>
+    <small>${conClase ? esc(p.grupo?.nombre || 'Sin clase') + ' · ' : ''}${plural(Number(p.piezas_plano?.[0]?.count ?? 0), 'pieza en el plano', 'piezas en el plano')}</small>
+    <div class="avance" role="img" aria-label="${hechas} de ${t.length} corregidas"><i style="--n:${hechas}"></i><i class="falta" style="--n:${t.length - hechas}"></i></div>
+    <small>${t.length ? `${hechas} de ${plural(t.length, 'entrega corregida', 'entregas corregidas')}` : 'Sin entregas todavía'}</small></a>`);
+}
+
 async function listaProyectos() {
   const B = await base();
   const rejilla = h('<div class="rejilla"></div>');
-  const fichas = B.proyectos.map(p => {
-    const t = B.trabajos.filter(x => x.proyecto_id === p.id);
-    const hechas = t.filter(x => x.corr).length;
-    // la barra dice de un vistazo cuánto falta: negro lo corregido, gris lo que espera
-    return h(`<a class="ficha" href="#proyectos/${esc(p.id)}"><b>${ico('capas', 'g')}${esc(p.nombre)}</b>
-      <small>${plural(Number(p.piezas_plano?.[0]?.count ?? 0), 'pieza en el plano', 'piezas en el plano')}</small>
-      <div class="avance" role="img" aria-label="${hechas} de ${t.length} corregidas"><i style="--n:${hechas}"></i><i class="falta" style="--n:${t.length - hechas}"></i></div>
-      <small>${t.length ? `${hechas} de ${plural(t.length, 'entrega corregida', 'entregas corregidas')}` : 'Sin entregas todavía'}</small></a>`);
-  });
-  const busca = h(`<div class="herramientas" style="margin-bottom:14px"><label class="buscar">${ico('buscar', 'p')}<span class="sr">Buscar proyecto</span><input type="search" placeholder="Buscar proyecto…" autocomplete="off"></label><a class="b" href="#recursos">${ico('libro', 'p')}Recursos y rúbricas</a><button type="button" class="b p">${ico('sumar', 'p')}Nuevo proyecto</button></div>`);
-  $('button', busca).onclick = nuevoProyecto;
+  const fichas = B.proyectos.map(p => fichaProyecto(B, p, true));
+  const busca = h(`<div class="herramientas" style="margin-bottom:14px"><label class="buscar">${ico('buscar', 'p')}<span class="sr">Buscar proyecto</span><input type="search" placeholder="Buscar proyecto…" autocomplete="off"></label><a class="b" href="#recursos">${ico('libro', 'p')}Recursos y rúbricas</a><a class="b p" href="#clases">${ico('birrete', 'p')}Ir a las clases</a></div>`);
   const llenar = () => {
     const q = $('input', busca).value.trim().toLowerCase();
     const v = fichas.filter(f => !q || f.textContent.toLowerCase().includes(q));
@@ -120,7 +122,7 @@ async function listaProyectos() {
   };
   $('input', busca).oninput = llenar;
   llenar();
-  return [cabeceraPagina('capas', 'Proyectos', 'Cada proyecto guarda sus planos, su rúbrica y lo aprendido.'), busca, rejilla];
+  return [cabeceraPagina('capas', 'Proyectos', 'Todos tus proyectos. Para crear uno nuevo, entra en su clase.'), busca, rejilla];
 }
 
 VISTAS.proyectos = async ([id, tab = 'resumen']) => {
@@ -130,7 +132,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   if (!p) return [vacio('Ese proyecto ya no existe.', 'centro')];
   const trabajos = B.trabajos.filter(t => t.proyecto_id === id);
   const corrs = B.correcciones.filter(c => c.entrega?.proyecto_id === id);
-  const clases = [...new Set(trabajos.map(t => t.clase))];
+  const claseNombre = p.grupo?.nombre || '';
   const grupos = new Set(trabajos.map(t => t.grupo?.id).filter(Boolean));
   const entregados = new Set(trabajos.map(claveAlumno));
   const alumnos = [
@@ -148,11 +150,11 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const subir = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir entrega</button>`);
   subir.onclick = () => subirEntrega(p);
   // lo que se usa poco va en «Más opciones», para que la cabecera no se llene de botones
-  const mas = botonMas([{ t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }]);
+  const mas = botonMas([{ t: 'Mover a otra clase', i: 'birrete', fn: () => moverProyecto(p) }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }]);
   if (hechos.length) todosPdf.classList.remove('p');
   const out = [
-    migas([['Proyectos', '#proyectos'], ...(clases.length === 1 ? [[clases[0], '#clases']] : []), [p.nombre, null, 'capas']]),
-    lapiz(cabeceraPagina('cubo', p.nombre, [clases.join(', ') || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
+    migas([['Clases', '#clases', 'birrete'], [claseNombre || 'Sin clase', '#clases/' + (p.grupo?.id || 'sin'), 'birrete'], [p.nombre, null, 'capas']]),
+    lapiz(cabeceraPagina('cubo', p.nombre, [claseNombre || 'Sin clase todavía', p.se_reconoce_por].filter(Boolean).join(' · '),
       estado, hechos.length ? todosPdf : null, subir, mas), 'Cambiar el nombre del proyecto', () => cambiarNombre('proyectos', p.id, p.nombre, 'Nombre del proyecto')),
     pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['estudiantes', 'Estudiantes', 'usuarios', url('estudiantes')], ['entregas', 'Entregas', 'archivo', url('entregas')], ['correcciones', 'Correcciones', 'ok', url('correcciones')], ['rubrica', 'Rúbrica', 'rejilla', url('rubrica')], ['recursos', 'Recursos', 'capas', url('recursos')]], t)
   ];
@@ -227,6 +229,13 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
     : '<p class="vacio">Todavía no hay actividad.</p>');
 
   const rejilla = h('<div class="proyecto-rejilla"><div></div><div></div></div>');
+  // sin plano ni modelo de referencia no se puede corregir a nadie: se pide aquí, una sola vez
+  const faltan = await faltaBaseProyecto(p).catch(() => []);
+  if (faltan.length) {
+    const aviso = h(`<div class="alerta" role="alert">${ico('aviso')}<span>Este proyecto todavía no tiene ${faltan.length === 2 ? 'su plano ni su modelo de referencia' : faltan[0] === 'plano' ? 'su plano' : 'su modelo de referencia'}: sin eso no se puede corregir a ningún alumno.</span><button type="button" class="b p">${ico('subir', 'p')}Subirlo ahora</button></div>`);
+    $('button', aviso).onclick = () => subirBaseProyecto(p, faltan, () => pintar(true));
+    out.push(aviso);
+  }
   rejilla.children[0].append(tablaAlumnos(8));
   rejilla.children[1].append(colaPanel, info, actividad);
   return [...out, cifras, rejilla];
@@ -287,24 +296,52 @@ async function recursosProyecto(p) {
   return [panel('Archivos', 'archivo', ficheros), panel(`Piezas del plano (${piezas.length})`, 'cubo', det || '<p class="vacio">Ninguna.</p>')];
 }
 
-/* ---------------- Clases ---------------- */
-VISTAS.clases = async () => {
+VISTAS.clases = async ([id]) => {
   const B = await base();
-  const rejilla = h('<div class="rejilla"></div>');
-  for (const c of porClases(B)) {
-    const g = B.G.get(c.id);
-    const alumnos = B.alumnos.filter(a => (a.grupo_id || 'sin') === c.id);
-    const entregas = [...c.proyectos.values()].flatMap(p => p.trabajos);
-    const seccion = h(`<section class="panel"><div class="panel-cab"><h2>${ico('birrete', 'g')}${esc(c.nombre)}</h2><span class="suave">${esc(g?.curso || '')}</span></div>
-      <p class="suave">${plural(alumnos.length, 'alumno', 'alumnos')} · ${plural(entregas.filter(e => e.corr).length, 'trabajo corregido', 'trabajos corregidos')}</p>
-      ${g ? '<p class="renombrar-fila"><button type="button" class="b chico" data-renombrar>Cambiar nombre</button></p>' : ''}
-      ${[...c.proyectos.values()].map(p => `<h3 style="margin:12px 0 6px"><a href="#proyectos/${esc(p.id)}">${esc(p.nombre)}</a></h3><div class="etiquetas">${p.trabajos.map(t => `<a href="#alumno/${esc(t.id)}/piezas">${esc(t.quien)}</a>`).join('')}</div>`).join('') || '<p class="vacio">Sin entregas todavía.</p>'}</section>`);
-    const renombrar = $('[data-renombrar]', seccion);
-    if (renombrar) renombrar.onclick = () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase');
-    rejilla.append(seccion);
+  const sinClase = B.proyectos.filter(p => !p.grupo);
+  const proyectosDe = c => B.proyectos.filter(p => (p.grupo?.id || 'sin') === c);
+
+  // Aviso (una sola vez) si la base de datos todavía no guarda a qué clase pertenece cada proyecto
+  const avisoColumna = () => {
+    if (!B.sinColumnaClase) return null;
+    const a = h(`<div class="alerta" role="note">${ico('info')}<span>Por ahora, qué proyecto va en qué clase se recuerda solo <b>en este navegador</b>. Para verlo igual en cualquier ordenador (una sola vez): <b>1)</b> copia la orden, <b>2)</b> ábrela en el <a href="https://supabase.com/dashboard/project/hwiangomjuglmblqvyta/sql/new" target="_blank" rel="noopener">editor de Supabase</a>, pégala y pulsa <b>Run</b>.</span><button type="button" class="b">Copiar la orden</button></div>`);
+    $('button', a).onclick = async ev => {
+      try { await navigator.clipboard.writeText(SQL_COLUMNA_CLASE); ev.target.textContent = 'Copiada'; } catch { prompt('Copia esta orden:', SQL_COLUMNA_CLASE); }
+    };
+    return a;
+  };
+
+  /* ---- Dentro de una clase: sus proyectos ---- */
+  if (id) {
+    const g = B.G.get(id);
+    if (!g && id !== 'sin') return [vacio('Esa clase ya no existe.', 'centro')];
+    const lista = proyectosDe(id);
+    const alumnos = B.alumnos.filter(a => id === 'sin' ? !a.grupo_id : a.grupo_id === id);
+    const nuevo = g ? h(`<button type="button" class="b p">${ico('sumar', 'p')}Nuevo proyecto</button>`) : null;
+    if (nuevo) nuevo.onclick = () => nuevoProyectoEn(g);
+    const cab = cabeceraPagina('birrete', g ? g.nombre : 'Sin clase',
+      g ? `${plural(lista.length, 'proyecto', 'proyectos')} · ${plural(alumnos.length, 'alumno', 'alumnos')}` : 'Proyectos que todavía no están en ninguna clase. Puedes moverlos desde su página.', nuevo);
+    if (g) lapiz(cab, 'Cambiar el nombre de la clase', () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase'));
+    const rejilla = h('<div class="rejilla"></div>');
+    rejilla.append(...(lista.length ? lista.map(p => fichaProyecto(B, p, false)) : [vacio(g ? 'Esta clase todavía no tiene proyectos. Crea el primero con «Nuevo proyecto».' : 'No hay proyectos sin clase.')]));
+    return [migas([['Clases', '#clases', 'birrete'], [g ? g.nombre : 'Sin clase', null, 'birrete']]), cab, ...(avisoColumna() ? [avisoColumna()] : []), rejilla];
   }
-  if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases.'));
-  return [cabeceraPagina('birrete', 'Clases', 'Tus grupos, sus proyectos y sus alumnos.'), rejilla];
+
+  /* ---- Todas las clases ---- */
+  const nueva = h(`<button type="button" class="b p">${ico('sumar', 'p')}Nueva clase</button>`);
+  nueva.onclick = nuevaClase;
+  const cab = cabeceraPagina('birrete', 'Clases', 'Entra en una clase para ver sus proyectos.', nueva);
+  const rejilla = h('<div class="rejilla"></div>');
+  const ficha = (g, nombre, lista, alumnos) => {
+    const corregidos = B.trabajos.filter(t => lista.some(p => p.id === t.proyecto_id) && t.corr).length;
+    return h(`<a class="ficha" href="#clases/${esc(g)}"><b>${ico('birrete', 'g')}${esc(nombre)}</b>
+      <small>${plural(lista.length, 'proyecto', 'proyectos')} · ${plural(alumnos, 'alumno', 'alumnos')}</small>
+      <small>${plural(corregidos, 'trabajo corregido', 'trabajos corregidos')}</small></a>`);
+  };
+  for (const g of B.grupos) rejilla.append(ficha(g.id, g.nombre, proyectosDe(g.id), B.alumnos.filter(a => a.grupo_id === g.id).length));
+  if (sinClase.length) rejilla.append(ficha('sin', 'Sin clase', sinClase, B.alumnos.filter(a => !a.grupo_id).length));
+  if (!rejilla.children.length) rejilla.append(vacio('Todavía no hay clases. Crea la primera con «Nueva clase»: te pido su primer proyecto, el plano y el modelo de referencia.'));
+  return [cab, ...(avisoColumna() ? [avisoColumna()] : []), rejilla];
 };
 
 /* ---------------- Correcciones ---------------- */

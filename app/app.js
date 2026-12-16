@@ -114,13 +114,13 @@ function abrirBuscador() {
     const grupos = [
       ['Alumnos', B.trabajos.filter(t => tiene(t.codigo) || tiene(t.quien) || (q && tiene(t.nombre_archivo))).map(t => ({ href: `#alumno/${t.id}/piezas`, i: 'usuario', t: t.quien, s: `${t.clase} · ${t.proyecto?.nombre || ''}` }))],
       ['Proyectos', B.proyectos.filter(p => tiene(p.nombre) || (q && tiene(p.se_reconoce_por))).map(p => ({ href: '#proyectos/' + p.id, i: 'capas', t: p.nombre, s: p.se_reconoce_por }))],
-      ['Clases', B.grupos.filter(g => tiene(g.nombre)).map(g => ({ href: '#clases', i: 'birrete', t: g.nombre, s: g.curso }))]
+      ['Clases', B.grupos.filter(g => tiene(g.nombre)).map(g => ({ href: '#clases/' + g.id, i: 'birrete', t: g.nombre, s: g.curso }))]
     ];
     if (q.length >= 2) {
       const piezas = await pedir(db.from('analisis_piezas').select('archivo, analisis(entrega_id)').ilike('archivo', `%${q.replace(/[%_\\]/g, '\\$&')}%`).limit(15));
       grupos.push(['Piezas', piezas.map(p => ({ p, e: B.E.get(p.analisis?.entrega_id) })).filter(x => x.e).map(({ p, e }) => {
         const nombre = String(p.archivo).split(/[\\/]/).pop();
-        return { href: `#alumno/${e.id}/piezas/${encodeURIComponent(nombre)}`, i: dibujoPieza(nombre), t: nombre, s: `${e.quien} · ${e.proyecto?.nombre || ''}` };
+        return { href: `#alumno/${e.id}/correccion/${encodeURIComponent(nombre)}`, i: dibujoPieza(nombre), t: nombre, s: `${e.quien} · ${e.proyecto?.nombre || ''}` };
       })]);
     }
     if (mio !== n) return;
@@ -154,17 +154,26 @@ function dialogo(nombre, ...cuerpo) {
 async function corregirEntrega() {
   let B;
   try { B = await base(); } catch (e) { return fallo('Corregir una entrega', e); }
+  // Primero la clase y luego su proyecto: un proyecto solo se ve dentro de su clase
+  const clases = [...B.grupos.map(g => ({ id: g.id, nombre: g.nombre })), ...(B.proyectos.some(p => !p.grupo) ? [{ id: 'sin', nombre: 'Sin clase' }] : [])]
+    .filter(c => B.proyectos.some(p => (p.grupo?.id || 'sin') === c.id));
   const f = h(`<form class="renombrar">
-    ${B.proyectos.length
-      ? `<label>Proyecto<select name="proyecto">${B.proyectos.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label>`
-      : '<p>Primero crea un proyecto y sube su modelo de referencia.</p>'}
-    <div class="herramientas"><button type="submit" class="b p">${B.proyectos.length ? 'Seguir' : 'Crear proyecto'}</button>
+    ${clases.length
+      ? `<label>Clase<select name="clase">${clases.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
+         <label>Proyecto<select name="proyecto"></select></label>`
+      : '<p>Primero crea una clase y, dentro de ella, su primer proyecto (ahí se suben el plano y el modelo de referencia, una sola vez).</p>'}
+    <div class="herramientas"><button type="submit" class="b p">${clases.length ? 'Seguir' : 'Crear una clase'}</button>
     ${PC ? '<a class="b" href="/#corregir">Elegir una carpeta de este ordenador</a>' : ''}</div></form>`);
+  const llenarProyectos = () => {
+    if (!f.elements.clase) return;
+    f.elements.proyecto.innerHTML = B.proyectos.filter(p => (p.grupo?.id || 'sin') === f.elements.clase.value).map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');
+  };
+  if (f.elements.clase) { f.elements.clase.onchange = llenarProyectos; llenarProyectos(); }
   f.onsubmit = ev => {
     ev.preventDefault();
     const p = B.P.get(f.elements.proyecto?.value);
     $('#d-aviso').close();
-    if (p) subirEntrega(p); else nuevoProyecto();
+    if (p) subirEntrega(p); else nuevaClase();
   };
   dialogo('Corregir una entrega', f);
 }

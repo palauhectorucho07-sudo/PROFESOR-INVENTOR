@@ -21,33 +21,211 @@ function claveDe(nombre, usadas) {
 const nombreAlmacen = n => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]/g, '_').replace(/_+/g, '_').slice(-100) || 'archivo';
 const azar = () => [...crypto.getRandomValues(new Uint8Array(4))].map(x => x.toString(16).padStart(2, '0')).join('');
 
-function nuevoProyecto() {
+/* ---------------- Zona para soltar (o elegir) un archivo ---------------- */
+function zonaArchivo({ nombre, accept, multiple = false, texto, ayuda }) {
+  const el = h(`<label class="zona-archivo">${ico('subir', 'g')}<b>${esc(texto)}</b><small>${esc(ayuda)}</small><span class="elegido" hidden></span><input type="file" name="${esc(nombre)}" accept="${esc(accept)}"${multiple ? ' multiple' : ''}></label>`);
+  const entrada = $('input', el), dicho = $('.elegido', el);
+  const mostrar = () => {
+    const n = entrada.files.length;
+    el.classList.toggle('con-archivo', n > 0);
+    dicho.hidden = !n;
+    dicho.textContent = n === 1 ? entrada.files[0].name : n ? `${n} archivos` : '';
+  };
+  entrada.addEventListener('change', mostrar);
+  for (const ev of ['dragenter', 'dragover']) el.addEventListener(ev, e => { e.preventDefault(); el.classList.add('encima'); });
+  for (const ev of ['dragleave', 'drop']) el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove('encima'); });
+  el.addEventListener('drop', e => {
+    const soltados = [...(e.dataTransfer?.files || [])];
+    if (!soltados.length) return;
+    const dt = new DataTransfer();
+    (multiple ? soltados : soltados.slice(0, 1)).forEach(a => dt.items.add(a));
+    entrada.files = dt.files;
+    mostrar();
+  });
+  return el;
+}
+
+/* ---------------- Plano y modelo de referencia: se piden una sola vez por proyecto ---------------- */
+const BASE_PROYECTO = {
+  plano: { texto: 'Suelta aquí el plano', ayuda: 'PDF o imagen · o pulsa para elegirlo', multiple: true },
+  referencia: { texto: 'Suelta aquí el modelo de referencia', ayuda: '.ipt, .iam o un .zip con todo · o pulsa para elegirlo', multiple: true },
+  rubrica: { texto: 'Suelta aquí la rúbrica (si la tienes)', ayuda: 'PDF, Word, Excel o texto · opcional', multiple: true }
+};
+const campoArchivo = tipo => {
+  const b = BASE_PROYECTO[tipo], t = TIPOS_PROYECTO[tipo];
+  const c = h(`<div class="campo-archivo"><span class="etiqueta">${esc(t.nombre === 'Planos' ? 'Plano de la profesora' : t.nombre)}${tipo === 'rubrica' ? ' <small class="suave">(opcional)</small>' : ''}</span></div>`);
+  c.append(zonaArchivo({ nombre: tipo, accept: t.ext.map(x => '.' + x).join(','), multiple: b.multiple, texto: b.texto, ayuda: b.ayuda }));
+  return c;
+};
+
+// Lo que le falta a un proyecto para poder corregir a un alumno: su plano y su modelo de referencia
+async function faltaBaseProyecto(p) {
+  const arch = await pedir(db.from('proyecto_archivos').select('tipo').eq('proyecto_id', p.id));
+  return ['plano', 'referencia'].filter(t => !arch.some(a => a.tipo === t));
+}
+// Comprueba lo elegido en el formulario antes de subir nada. Devuelve el problema, o '' si todo está bien.
+function problemaArchivos(f, obligatorios) {
+  for (const tipo of ['plano', 'referencia', 'rubrica']) {
+    const l = [...(f.elements[tipo]?.files || [])], t = TIPOS_PROYECTO[tipo];
+    if (!l.length) { if (obligatorios.includes(tipo)) return tipo === 'plano' ? 'Falta el plano de la profesora.' : 'Falta el modelo de referencia.'; continue; }
+    const malo = l.find(a => !t.ext.includes((a.name.split('.').pop() || '').toLowerCase()));
+    if (malo) return `«${malo.name}» no vale como ${t.nombre.toLowerCase()}: ${t.que}.`;
+    const grande = l.find(a => a.size > MAX_ARCHIVO_PROYECTO);
+    if (grande) return `«${grande.name}» pasa de 50 MB.`;
+  }
+  return '';
+}
+// Sube lo elegido en el formulario. «hechos» recuerda lo ya subido, para no repetirlo si hay que reintentar.
+async function subirCamposBase(f, proyecto, hechos, boton) {
+  for (const tipo of ['plano', 'referencia', 'rubrica']) {
+    for (const a of [...(f.elements[tipo]?.files || [])]) {
+      const k = `${tipo}|${a.name}|${a.size}`;
+      if (hechos.has(k)) continue;
+      if (boton) boton.textContent = `Subiendo ${a.name}…`;
+      const problema = await guardarArchivoProyecto(proyecto, tipo, a);
+      if (problema) return problema;
+      hechos.add(k);
+    }
+  }
+  return '';
+}
+
+// Falta el plano o el modelo: se piden aquí (se suben una vez y valen para todos los alumnos) y se sigue con lo que fuera
+function subirBaseProyecto(proyecto, faltan, despues) {
   const f = h(`<form class="renombrar">
-    <p class="suave">Después, dentro del proyecto, en «Recursos», subes el plano, la rúbrica y el modelo de referencia.</p>
-    <label>Nombre del proyecto<input type="text" name="nombre" maxlength="120" required autocomplete="off" spellcheck="false" placeholder="Por ejemplo: CINTA TRANSPORTADORA"></label>
+    <p>Para corregir a un alumno, <b>${esc(proyecto.nombre)}</b> necesita ${faltan.includes('plano') && faltan.includes('referencia') ? 'su plano y su modelo de referencia' : faltan.includes('plano') ? 'su plano' : 'su modelo de referencia'}. Se suben <b>una sola vez</b>: después, cada alumno solo necesita su archivo.</p>
+    <div class="campos"></div>
     <p class="error" role="alert" hidden></p>
-    <div class="herramientas"><button type="submit" class="b p">${ico('sumar', 'p')}Crear proyecto</button><button type="button" class="b">Cancelar</button></div></form>`);
-  const error = $('.error', f), [crear, cancelar] = $$('button', f);
+    <div class="herramientas"><button type="submit" class="b p">${ico('subir', 'p')}Subir y seguir</button><button type="button" class="b">Cancelar</button></div></form>`);
+  $('.campos', f).append(...faltan.map(campoArchivo));
+  const error = $('.error', f), [enviar, cancelar] = $$('.herramientas button', f);
+  const decir = t => { error.textContent = t; error.hidden = false; };
+  const hechos = new Set();
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault(); error.hidden = true;
+    const mal = problemaArchivos(f, faltan);
+    if (mal) return decir(mal);
+    enviar.disabled = true; cancelar.disabled = true;
+    const problema = await subirCamposBase(f, proyecto, hechos, enviar);
+    enviar.disabled = false; cancelar.disabled = false;
+    enviar.innerHTML = `${ico('subir', 'p')}Subir y seguir`;
+    if (problema) return decir(problema);
+    $('#d-aviso').close();
+    await pintar(true);
+    despues?.();
+  };
+  dialogo(`Plano y modelo · ${proyecto.nombre}`, f);
+}
+
+/* ---------------- Clases y proyectos ---------------- */
+const limpiaNombre = s => String(s || '').trim().replace(/\s+/g, ' ');
+
+// Una clase es solo un nombre. El plano y el modelo se piden después, al crear su primer proyecto.
+function nuevaClase() {
+  const f = h(`<form class="renombrar">
+    <p class="suave">Una clase agrupa sus proyectos. Ahora solo le pones nombre; dentro de ella crearás los proyectos (cada uno con su plano y su modelo).</p>
+    <label>Nombre de la clase<input type="text" name="clase" maxlength="80" required autocomplete="off" spellcheck="false" placeholder="Por ejemplo: 2.º de Diseño"></label>
+    <p class="suave">Lo puedes cambiar siempre que quieras.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">${ico('sumar', 'p')}Crear clase</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [crear, cancelar] = $$('.herramientas button', f);
   const decir = t => { error.textContent = t; error.hidden = false; };
   cancelar.onclick = () => $('#d-aviso').close();
   f.onsubmit = async ev => {
-    ev.preventDefault();
-    error.hidden = true;
-    const nombre = f.nombre.value.trim().replace(/\s+/g, ' ');
-    if (!nombre) return decir('Escribe un nombre.');
-    crear.disabled = true;
-    const B = await base(true);
-    if (B.proyectos.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) { crear.disabled = false; return decir('Ya hay un proyecto con ese nombre.'); }
-    const usadas = new Set(B.proyectos.map(p => String(p.clave || p.nombre).toLowerCase()));
-    const { data, error: e } = await db.from('proyectos').insert({ nombre, clave: claveDe(nombre, usadas) }).select('id').single();
-    crear.disabled = false;
-    if (e) return decir(e.code === '23505' ? 'Ya hay un proyecto con ese nombre.' : textoError(e, 'No se ha podido crear. Inténtalo otra vez.'));
+    ev.preventDefault(); error.hidden = true;
+    const nombre = limpiaNombre(f.clase.value);
+    if (!nombre) return decir('Escribe el nombre de la clase.');
+    crear.disabled = true; cancelar.disabled = true;
+    try {
+      const B = await base(true);
+      if (B.grupos.some(x => x.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error('Ya hay una clase con ese nombre.');
+      const usadas = new Set(B.grupos.map(x => String(x.clave || x.nombre).toLowerCase()));
+      let r = await db.from('grupos').insert({ nombre, clave: claveDe(nombre, usadas) }).select('id, nombre').single();
+      if (r.error && /clave/.test(r.error.message)) r = await db.from('grupos').insert({ nombre }).select('id, nombre').single();
+      if (r.error) throw new Error(r.error.code === '23505' ? 'Ya hay una clase con ese nombre.' : textoError(r.error, 'No se ha podido crear la clase. Inténtalo otra vez.'));
+      $('#d-aviso').close();
+      await base(true);
+      location.hash = `#clases/${r.data.id}`;
+      avisar(`Clase «${nombre}» creada. Ahora crea su primer proyecto.`, 6000);
+    } catch (err) {
+      crear.disabled = false; cancelar.disabled = false;
+      decir(err.message);
+    }
+  };
+  dialogo('Nueva clase', f);
+  f.clase.focus();
+}
+
+// Un proyecto nuevo dentro de una clase: nombre, plano y modelo de referencia (se suben una vez y valen para todos sus alumnos)
+function nuevoProyectoEn(grupo) {
+  const f = h(`<form class="renombrar">
+    <p class="suave">El proyecto se crea dentro de <b>${esc(grupo.nombre)}</b>. El plano y el modelo de referencia se suben ahora, una sola vez: después, cada alumno solo necesita su archivo.</p>
+    <label>Nombre del proyecto<input type="text" name="nombre" maxlength="120" required autocomplete="off" spellcheck="false" placeholder="Por ejemplo: CINTA TRANSPORTADORA"></label>
+    <div class="campos"></div>
+    <p class="suave">El nombre del proyecto lo puedes cambiar siempre que quieras.</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">${ico('sumar', 'p')}Crear proyecto</button><button type="button" class="b">Cancelar</button></div></form>`);
+  $('.campos', f).append(...['plano', 'referencia', 'rubrica'].map(campoArchivo));
+  const error = $('.error', f), [crear, cancelar] = $$('.herramientas button', f);
+  const decir = t => { error.textContent = t; error.hidden = false; };
+  const textoCrear = crear.innerHTML;
+  cancelar.onclick = () => $('#d-aviso').close();
+  // lo ya creado, por si hay que reintentar la subida sin duplicar nada
+  let proy = null, ligado = false;
+  const hechos = new Set();
+  f.onsubmit = async ev => {
+    ev.preventDefault(); error.hidden = true;
+    const nombre = limpiaNombre(f.nombre.value);
+    if (!nombre && !proy) return decir('Escribe el nombre del proyecto.');
+    const mal = problemaArchivos(f, ['plano', 'referencia']);
+    if (mal) return decir(mal);
+    crear.disabled = true; cancelar.disabled = true;
+    try {
+      const B = await base(true);
+      if (!proy) {
+        if (B.proyectos.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) throw new Error('Ya hay un proyecto con ese nombre.');
+        const usadas = new Set(B.proyectos.map(p => String(p.clave || p.nombre).toLowerCase()));
+        const r = await db.from('proyectos').insert({ nombre, clave: claveDe(nombre, usadas) }).select('id, nombre, clave').single();
+        if (r.error) throw new Error(r.error.code === '23505' ? 'Ya hay un proyecto con ese nombre.' : textoError(r.error, 'No se ha podido crear el proyecto. Inténtalo otra vez.'));
+        proy = r.data;
+      }
+      if (!ligado) { await ligarProyectoAClase(proy.id, grupo.id); ligado = true; }
+      const problema = await subirCamposBase(f, proy, hechos, crear);
+      if (problema) throw new Error(problema);
+    } catch (err) {
+      crear.disabled = false; cancelar.disabled = false; crear.innerHTML = textoCrear;
+      return decir(err.message + (proy ? ' Lo ya creado se queda: pulsa otra vez para seguir donde se quedó.' : ''));
+    }
     $('#d-aviso').close();
     await base(true);
-    location.hash = `#proyectos/${data.id}/recursos`;
-    avisar(`Proyecto «${nombre}» creado. Sube ahora su plano, su rúbrica y su modelo de referencia.`);
+    const conRubrica = [...hechos].some(k => k.startsWith('rubrica|'));
+    location.hash = conRubrica ? `#proyectos/${proy.id}/rubrica` : `#proyectos/${proy.id}`;
+    avisar(conRubrica ? 'Listo. Pulsa «Leer» y luego «Guardar los puntos» para que la rúbrica cuente en la nota.' : `Listo: «${proy.nombre}» ya tiene su plano y su modelo. Sube el archivo de cada alumno con «Subir entrega».`, 8000);
   };
-  dialogo('Nuevo proyecto', f);
+  dialogo(`Nuevo proyecto · ${grupo.nombre}`, f);
+  f.nombre.focus();
+}
+
+// Mover un proyecto a otra clase
+function moverProyecto(p) {
+  const B = _base;
+  const f = h(`<form class="renombrar">
+    <label>Clase<select name="clase">${B.grupos.map(g => `<option value="${esc(g.id)}"${p.grupo?.id === g.id ? ' selected' : ''}>${esc(g.nombre)}</option>`).join('')}</select></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Mover</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const error = $('.error', f), [mover, cancelar] = $$('.herramientas button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    mover.disabled = true;
+    try { await ligarProyectoAClase(p.id, f.clase.value); }
+    catch (err) { mover.disabled = false; error.textContent = err.message; error.hidden = false; return; }
+    $('#d-aviso').close();
+    await base(true); await pintar(true);
+    avisar('Proyecto movido.');
+  };
+  dialogo(`Mover «${p.nombre}»`, f);
 }
 
 // Sube un archivo al proyecto. Devuelve '' si ha ido bien, o el problema en palabras normales.

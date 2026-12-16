@@ -176,12 +176,28 @@ async function nombresDesdeCsv(archivo, alumnos) {
 // Lo que se ve de un alumno: su nombre si se lo has puesto; si no, su código (A001)
 const quienEs = a => a?.nombre || a?.codigo || 'Sin código';
 let _base = null, _leido = 0;
+// ¿La tabla proyectos ya tiene la columna grupo_id (a qué clase pertenece cada proyecto)? Si todavía no, el enlace se
+// recuerda en este navegador (pi_clase_de_proyecto) y, cuando la columna exista, se pasa solo a la base de datos.
+let _colGrupo = true;
+const COLS_PROYECTO = 'id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)';
+const enlacesLocales = () => guardado.leer('pi_clase_de_proyecto', {});
+const SQL_COLUMNA_CLASE = 'alter table public.proyectos add column if not exists grupo_id uuid references public.grupos (id) on delete set null;';
+async function ligarProyectoAClase(proyectoId, grupoId) {
+  if (_colGrupo) {
+    const { error } = await db.from('proyectos').update({ grupo_id: grupoId }).eq('id', proyectoId);
+    if (!error) return;
+    if (!/grupo_id/.test(error.message)) throw new Error('No se ha podido guardar la clase del proyecto.');
+    _colGrupo = false;
+  }
+  const l = enlacesLocales(); l[proyectoId] = grupoId; guardado.poner('pi_clase_de_proyecto', l);
+}
 async function base(forzar) {
   if (!forzar && _base && Date.now() - _leido < 30000) return _base;
+  const pideProyectos = () => pedirTodo(() => db.from('proyectos').select(_colGrupo ? COLS_PROYECTO + ', grupo_id' : COLS_PROYECTO).order('nombre').order('id'));
   const [grupos, alumnos, proyectos, entregas, correcciones] = await Promise.all([
-    pedirTodo(() => db.from('grupos').select('id, nombre, curso').order('nombre').order('id')),
+    pedirTodo(() => db.from('grupos').select('id, nombre, curso, clave').order('nombre').order('id')),
     pedirTodo(() => db.from('alumnos').select('id, codigo, nombre, grupo_id').order('codigo').order('id')),
-    pedirTodo(() => db.from('proyectos').select('id, nombre, clave, se_reconoce_por, creado, rubrica_puntos, piezas_plano(count)').order('nombre').order('id')),
+    pideProyectos().catch(err => { if (!_colGrupo || !/grupo_id/.test(err.message)) throw err; _colGrupo = false; return pideProyectos(); }),
     pedirTodo(() => db.from('entregas').select('id, proyecto_id, alumno_id, origen_hash, nombre_archivo, ruta_almacen, recibida, creado').order('creado', { ascending: false }).order('id')),
     pedirTodo(() => db.from('correcciones').select('id, entrega_id, analisis_id, fecha, version, estado, nota, nota_texto, graves, medios, leves, dudas, creado, origen_hash').order('fecha', { ascending: false }).order('version', { ascending: false }).order('id'))
   ]);
@@ -190,6 +206,16 @@ async function base(forzar) {
   for (const e of entregas) {
     e.proyecto = P.get(e.proyecto_id); e.alumno = A.get(e.alumno_id); e.grupo = G.get(e.alumno?.grupo_id);
     e.codigo = e.alumno?.codigo || 'Sin código'; e.quien = quienEs(e.alumno); e.clase = e.grupo?.nombre || 'Sin clase'; e.corrs = [];
+  }
+  // La clase de un proyecto: la que se le puso al crearlo o moverlo; si no, la de los alumnos que ya han entregado
+  const locales = enlacesLocales();
+  for (const p of proyectos) {
+    if (!_colGrupo) p.grupo_id = locales[p.id] || null;
+    else if (!p.grupo_id && locales[p.id] && G.has(locales[p.id])) {   // la columna ya existe: se pasa lo recordado aquí
+      p.grupo_id = locales[p.id];
+      db.from('proyectos').update({ grupo_id: p.grupo_id }).eq('id', p.id).then(r => { if (!r.error) { const l = enlacesLocales(); delete l[p.id]; guardado.poner('pi_clase_de_proyecto', l); } }, () => {});
+    }
+    p.grupo = (p.grupo_id && G.get(p.grupo_id)) || entregas.find(e => e.proyecto_id === p.id && e.grupo)?.grupo || null;
   }
   for (const c of correcciones) { c.entrega = E.get(c.entrega_id); c.entrega?.corrs.push(c); }
   for (const e of entregas) e.corr = e.corrs.find(c => c.estado !== 'superada') || e.corrs[0];
@@ -200,7 +226,7 @@ async function base(forzar) {
     if (!vistos.has(k)) vistos.set(k, e);
   }
   const trabajos = [...vistos.values()].sort((a, b) => a.quien.localeCompare(b.quien, 'es', { numeric: true }));
-  _base = { grupos, alumnos, proyectos, entregas, correcciones, trabajos, G, A, P, E };
+  _base = { grupos, alumnos, proyectos, entregas, correcciones, trabajos, G, A, P, E, sinColumnaClase: !_colGrupo };
   _leido = Date.now();
   return _base;
 }

@@ -313,6 +313,13 @@ window.Correccion = (() => {
     const RANGO = { grave: 3, mal: 3, falta: 3, medio: 2, sobra: 1, leve: 1, duda: 0, nota: 0 };
     const peor = its => its.reduce((p, i) => RANGO[i.tipo] > RANGO[p] ? i.tipo : p, its[0]?.tipo || 'nota');
     let dentro = null;   // clave de la ficha en la que ha entrado el profesor
+    // Venimos de pulsar una pieza en la pestaña «Piezas»: se abre directamente su ficha
+    if (op.entrar) {
+      const sinExt = s => String(s || '').toLowerCase().replace(/\s*\((p[aá]g|afecta)[^)]*\)/, '').replace(/\.(ipt|iam|idw|dwg)\s*$/, '').trim();
+      const q = sinExt(op.entrar);
+      const f = fichas.find(x => sinExt(x.nombre) === q) || fichas.find(x => x.clase !== 'todo' && sinExt(x.nombre) && (sinExt(x.nombre).includes(q) || q.includes(sinExt(x.nombre))));
+      if (f) { dentro = f.clave; vista = 'fallos'; }
+    }
 
     // Medidas del fallo: «30 mm, el plano pide 32», «M6 en vez de M8», «chaflán de 2 mm en vez de 1»
     function medidasDe(i) {
@@ -515,6 +522,8 @@ window.Correccion = (() => {
 
     actualizarProgreso();
     mostrar();
+    // Si se ha entrado desde una pieza, se baja hasta su fallo
+    if (op.entrar && dentro) requestAnimationFrame(() => raiz.querySelector('.cx-entrar')?.scrollIntoView({ block: 'start' }));
   }
 
   return { analizar, pintar, TIPOS };

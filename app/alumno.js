@@ -18,130 +18,31 @@ function recuento(filas) {
 }
 const enTexto = s => String(s || '').replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim();
 
-// Detalle de una fila (pieza) de la corrección
-function detallePieza(caja, f, ctx) {
-  let n = 0;
-  caja.innerHTML = '';
-  if (!f) { caja.append(vacio('Elige una pieza de la lista.', 'centro')); return; }
-  caja.append(h(`<div class="detalle-cab"><h2>${f.general ? ico('capas', 'g') : miniPieza(f.nombre, f.pieza?.descripcion, f.pieza?.part_number)}<span>${esc(f.nombre)}</span></h2>${insignia(f.estado)}</div>`));
-  if (!f.ausente) {
-    const abrir = h(`<button type="button" class="b p ancho abrir-pieza">${ico('fuera', 'p')}${f.general ? 'Abrir la entrega en Inventor' : 'Abrir en Inventor'}</button>`);
-    abrir.onclick = () => abrirEnInventor(ctx.e, f.general ? '' : f.pieza?.archivo || f.nombre, abrir);
-    caja.append(abrir);
-  }
-  if (!f.general && !f.ausente) {
-    const p = f.pieza || {};
-    const datos = [p.part_number && `Nº de pieza: ${p.part_number}`, p.descripcion, p.material && `Material: ${p.material}`, p.volumen_cm3 != null && `Volumen: ${nota(p.volumen_cm3)} cm³`, p.n_operaciones != null && `${p.n_operaciones} operaciones`].filter(Boolean);
-    if (datos.length) caja.append(h(`<p class="datos-pieza">${datos.map(d => `<span>${esc(d)}</span>`).join('')}</p>`));
-  }
-  const zona = h('<div></div>');
-  caja.append(zona);
-
-  const bloque = (icono, nombre, html, clase = '') => h(`<section class="bloque ${clase}">${ico(icono)}<div><h4>${esc(nombre)}</h4>${html}</div></section>`);
-  const texto = s => `<div class="md">${markdown(s)}</div>`;
-  const avisos = f.pieza?.avisos?.length
-    ? `<p>Datos del análisis automático de la pieza:</p><ol class="numeros">${f.pieza.avisos.map(a => `<li><span>${esc(a)}</span></li>`).join('')}</ol>` : '';
-
-  function pintar() {
-    zona.innerHTML = '';
-    const e = f.errores[n];
-    if (!e) {
-      if (f.estado === 'correcta') zona.append(bloque('ok', 'Correcta', '<p>La corrección la da por buena.</p>', 'ok'));
-      else if (f.estado === 'pendiente') zona.append(bloque('reloj', 'Pendiente de revisión', '<p>Esta entrega todavía no tiene corrección.</p>'));
-      else zona.append(bloque('info', 'Sin anotar', '<p>La corrección no nombra esta pieza. No se da por correcta ni por incorrecta.</p>'));
-      if (avisos) zona.append(bloque('ajustes', 'Análisis automático', avisos));
-      return;
-    }
-    if (f.errores.length > 1) {
-      const cual = h(`<div class="cual"><span>${f.errores.length} fallos:</span></div>`);
-      f.errores.forEach((x, i) => {
-        const color = window.Correccion.TIPOS[x.tipo]?.c || '';
-        const b = h(`<button type="button" aria-pressed="${i === n}" style="--c:${color}" title="${esc(enTexto(x.titulo))}">${i + 1}</button>`);
-        b.onclick = () => { n = i; pintar(); $$('.cual button', zona)[i]?.focus(); };
-        cual.append(b);
-      });
-      zona.append(cual);
-    }
-    const grave = FALLO.includes(e.tipo);
-    zona.append(
-      bloque(grave ? 'mal' : 'info', grave ? 'Qué está mal' : 'Por comprobar',
-        `${e.grupo ? `<p class="suave">${esc(e.grupo)}</p>` : ''}<div class="md">${markdown(e.titulo)}</div>${e.resto ? `<div class="md">${markdown(e.resto)}</div>` : ''}`, grave ? 'mal' : ''),
-      ...(e.pasa ? [bloque('info', 'Por qué está mal', texto(e.pasa))] : []),
-      ...(e.donde ? [bloque('buscar', 'Dónde verlo', texto(e.donde))] : []),
-      ...(e.arreglo ? [bloque('birrete', 'Cómo corregirlo', texto(e.arreglo))] : []),
-      ...(avisos ? [bloque('ajustes', 'Cómo se ha detectado', avisos)] : [])
-    );
-  }
-  pintar();
-
-  const acciones = h(`<div class="acciones-profe"><label class="casilla"><input type="checkbox" class="revisada"><span>Ya la he revisado (se recuerda en este ordenador)</span></label></div>`);
-  const marca = $('.revisada', acciones);
-  marca.checked = ctx.revisadas.has(f.nombre);
-  marca.onchange = () => ctx.marcar(f, marca.checked);
-  caja.append(acciones);
-}
-
+/* ---------------- Piezas: solo la lista; al pulsar una se ve su fallo en «Corrección» ---------------- */
 let filtroPiezas = '';   // lo que se pide al venir desde el resumen
+const irAPieza = (e, nombre) => { location.hash = `#alumno/${e.id}/correccion/${encodeURIComponent(nombre)}`; };
 
-function pestanaPiezas(e, d, archivo) {
-  const clave = 'pi_piezas_' + (d.corr?.id || e.id);
-  const revisadas = new Set(guardado.leer(clave, []));
-  // Solo las piezas de la entrega, todas. Los fallos sueltos («Toda la entrega», piezas que faltan…) se ven en el Resumen.
+function pestanaPiezas(e, d) {
+  // Solo las piezas de la entrega, todas. Los fallos sueltos («Toda la entrega», piezas que faltan…) se ven en Resumen.
   const lista = d.filas.filter(f => f.pieza);
-  let sel = lista.find(f => f.nombre === archivo) || lista.find(f => f.errores.length) || lista[0];
-  const caja = h('<aside class="panel detalle" aria-label="Detalle de la pieza"></aside>');
-  let tabla, repintar = () => {};
-  const guarda = (f, si) => { if (si) revisadas.add(f.nombre); else revisadas.delete(f.nombre); guardado.poner(clave, [...revisadas]); };
-  const ctx = { e, revisadas, marcar: (f, si) => { guarda(f, si); repintar(); } };
-  const elegir = f => {
-    sel = f;
-    detallePieza(caja, f, ctx);
-    history.replaceState(null, '', `#alumno/${e.id}/piezas/${encodeURIComponent(f.nombre)}`);
-    if (caja.getBoundingClientRect().top > innerHeight - 120) caja.scrollIntoView({ block: 'start' });
-  };
-  tabla = listado({
-    nombre: 'Piezas del alumno', filas: lista, pista: 'Buscar pieza…',
-    texto: f => `${f.nombre} ${f.pieza?.part_number || ''} ${f.errores.map(x => x.titulo).join(' ')}`,
+  const tabla = listado({
+    nombre: 'Piezas del alumno', filas: lista, pista: 'Buscar pieza…', porPagina: 50,
+    texto: f => `${f.nombre} ${f.pieza?.part_number || ''}`,
     filtro: {
       nombre: 'Estado', inicial: filtroPiezas,
-      opciones: [['', 'Todos'], ['errores', 'Con errores'], ...Object.entries(ESTADOS).map(([k, v]) => [k, v.n]), ['sinver', 'Sin revisar por mí']],
-      pasa: (f, o) => !o || (o === 'errores' ? f.n > 0 || !!f.ausente : o === 'sinver' ? !revisadas.has(f.nombre) : f.estado === o)
+      opciones: [['', 'Todas'], ['errores', 'Con errores'], ...Object.entries(ESTADOS).map(([k, v]) => [k, v.n])],
+      pasa: (f, o) => !o || (o === 'errores' ? f.n > 0 || !!f.ausente : f.estado === o)
     },
-    casillas: { todas: 'Marcar todas las piezas como revisadas', nombre: f => 'Revisada: ' + f.nombre, tiene: f => revisadas.has(f.nombre), poner: (f, si) => { guarda(f, si); if (f === sel) detallePieza(caja, sel, ctx); } },
     columnas: [
-      { t: 'Pieza', valor: f => f.nombre, pinta: f => `<button type="button" class="nombre">${f.general ? '<span class="mini-pieza">' + ico('capas') + '</span>' : miniPieza(f.nombre, f.pieza?.descripcion, f.pieza?.part_number)}<span>${esc(f.nombre)}</span></button>` },
+      { t: 'Pieza', valor: f => f.nombre, pinta: f => `<button type="button" class="nombre">${miniPieza(f.nombre, f.pieza?.descripcion, f.pieza?.part_number)}<span>${esc(f.nombre)}</span></button>` },
       { t: 'Estado', valor: f => ESTADOS[f.estado].p, pinta: f => insignia(f.estado) },
-      { t: 'Errores', clase: 'menos', valor: f => f.n || 0, pinta: f => f.n ? String(f.n) : '<span class="suave">—</span>' },
-      { t: 'Inventor', clase: 'estrecha', pinta: f => f.ausente ? '<span class="suave">No está</span>' : `<button type="button" class="b chico abrir" data-i="${lista.indexOf(f)}">Abrir</button>` }
+      { t: 'Fallos', clase: 'menos', valor: f => f.n || 0, pinta: f => f.n ? String(f.n) : '<span class="suave">—</span>' }
     ],
-    marcada: f => f === sel,
-    alPulsar: elegir,
-    menuFila: (f, pintar) => [
-      ...(f.ausente ? [] : [{ t: 'Abrir en Inventor', i: 'fuera', fn: () => abrirEnInventor(e, f.general ? '' : f.pieza?.archivo || f.nombre) }]),
-      { t: 'Ver el detalle', i: 'cubo', fn: () => { elegir(f); pintar(); } },
-      { t: 'Ver en la corrección escrita', i: 'ok', href: `#alumno/${e.id}/correccion` },
-      { t: revisadas.has(f.nombre) ? 'Quitar la marca de revisada' : 'Marcar como revisada', i: 'check', fn: () => { guarda(f, !revisadas.has(f.nombre)); pintar(); if (f === sel) detallePieza(caja, sel, ctx); } }
-    ],
+    alPulsar: f => irAPieza(e, f.nombre),
     nadaTxt: 'Esta entrega no tiene piezas analizadas.'
   });
   filtroPiezas = '';
-  tabla.addEventListener('click', ev => {
-    const b = ev.target.closest('button.abrir');
-    if (!b) return;
-    const f = lista[b.dataset.i];
-    abrirEnInventor(e, f.general ? '' : f.pieza?.archivo || f.nombre, b);
-  });
-  // al marcar desde el detalle, la tabla se vuelve a pintar a través de su propia casilla
-  repintar = () => $$('tbody tr', tabla).forEach(tr => {
-    const nombre = $('.nombre span', tr)?.textContent;
-    const c = $('input[type=checkbox]', tr);
-    if (c) c.checked = revisadas.has(nombre);
-  });
-  detallePieza(caja, sel, ctx);
-  const rejilla = h('<div class="alumno"><div class="principal"></div></div>');
-  $('.principal', rejilla).append(tabla);
-  rejilla.append(caja);
-  return rejilla;
+  return tabla;
 }
 
 /* ---------------- Lo que decide la profesora: la nota y darla por definitiva ---------------- */
@@ -318,10 +219,17 @@ function botonAnadirFallo(e, d) {
   return b;
 }
 
-function panelFallos(e, d) {
-  const todos = d.filas.flatMap(f => f.errores.filter(x => x.tipo !== 'nota').map(x => ({ ...x, fila: f })))
+// pieza = el nombre de una pieza: solo se enseñan sus fallos (al pulsarla en la pestaña Piezas)
+function panelFallos(e, d, pieza) {
+  const todos = d.filas.filter(f => !pieza || f.nombre === pieza).flatMap(f => f.errores.filter(x => x.tipo !== 'nota').map(x => ({ ...x, fila: f })))
     .sort((a, b) => NIVELES.findIndex(n => n[0] === nivelDe(a.tipo)) - NIVELES.findIndex(n => n[0] === nivelDe(b.tipo)));
-  const caja = panel('Todos los fallos', 'aviso');
+  const caja = panel(pieza ? 'Fallos de esta pieza' : 'Todos los fallos', 'aviso');
+  if (pieza && !todos.length) {
+    const fila = d.filas.find(f => f.nombre === pieza);
+    caja.append(h(`<div class="sin-fallos">${ico(fila?.estado === 'correcta' ? 'ok' : 'info', 'g')}<p>${fila ? (fila.estado === 'correcta' ? 'Esta pieza está bien: la corrección no marca ningún fallo.' : 'La corrección no nombra esta pieza, así que no se da por buena ni por mala.') : 'No encuentro esa pieza en esta entrega.'}</p></div>`));
+    if (d.corr && d.corr.estado !== 'superada') caja.append(botonAnadirFallo(e, d));
+    return caja;
+  }
   if (!todos.length && /CORRECCI.N PARADA/.test(d.doc || '')) {
     // Corrección parada (el plano y la referencia no coinciden): todavía no se ha mirado nada del alumno
     const lineas = String(d.doc).split(/\r?\n/).filter(l => /^\s*-\s/.test(l)).map(l => l.replace(/^\s*-\s*/, '').replace(/^\p{Extended_Pictographic}️?\s*/u, ''));
@@ -356,7 +264,7 @@ function panelFallos(e, d) {
   todos.forEach((x, i) => {
     const t = window.Correccion.TIPOS[x.tipo] || { n: 'Aviso', c: '#8b90a0' }, f = x.fila;
     const dueno = f.pieza
-      ? `<a class="fallo-pieza" href="#alumno/${esc(e.id)}/piezas/${encodeURIComponent(f.nombre)}" title="Ver esta pieza">${miniPieza(f.nombre, f.pieza.descripcion, f.pieza.part_number)}<span>${esc(f.nombre)}</span></a>`
+      ? `<a class="fallo-pieza" href="#alumno/${esc(e.id)}/correccion/${encodeURIComponent(f.nombre)}" title="Ver esta pieza en la corrección">${miniPieza(f.nombre, f.pieza.descripcion, f.pieza.part_number)}<span>${esc(f.nombre)}</span></a>`
       : `<span class="fallo-pieza">${f.general ? `<span class="mini-pieza">${ico('capas')}</span>` : ''}<span>${esc(f.general ? 'Toda la entrega' : f.nombre)}</span></span>`;
     const datos = dato('info', 'Por qué', x.pasa) + dato('buscar', 'Dónde verlo', x.donde) + dato('birrete', 'Cómo corregirlo', x.arreglo);
     const puedoEditar = d.corr && d.corr.estado !== 'superada' && FALLO.includes(x.tipo);
@@ -502,14 +410,14 @@ function pestanaResumen(e, d) {
   return out;
 }
 
-function pestanaCorreccion(e, d) {
+function pestanaCorreccion(e, d, pieza) {
   if (!d.corr) return panel('Sin corregir', 'reloj', vacio(SIN_CORREGIR));
   const p = panel('Corrección completa', 'ok');
   const vista = h('<div></div>');
   const barra = barraProfe(d, e);
   if (barra) p.append(barra);
   p.append(vista);
-  window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, abrir: (pieza, b) => abrirEnInventor(e, pieza, b),
+  window.Correccion.pintar(vista, d.doc, { md: markdown, clave: d.corr.id, entrar: pieza, abrir: (pieza, b) => abrirEnInventor(e, pieza, b),
     noEsFallo: d.corr.estado === 'superada' ? null : (item, b) => noEsFallo(d.corr, d.doc, item, b) });
   // Al final, la corrección en PDF para dársela al alumno
   const fin = h(`<div class="herramientas" style="margin-top:18px"><button type="button" class="b p grande">${ico('descargar', 'p')}Descargar corrección (PDF)</button><span class="suave">Para dársela al alumno.</span></div>`);
@@ -571,15 +479,13 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
 
   const url = t => `#alumno/${e.id}/${t}`;
   const t = ['resumen', 'piezas', 'correccion', 'historial'].includes(tab) ? tab : 'piezas';
+  // un enlace viejo a una pieza (…/piezas/NOMBRE) lleva ahora a sus fallos
+  if (tab === 'piezas' && archivo) { location.replace(`#alumno/${e.id}/correccion/${encodeURIComponent(archivo)}`); return []; }
   const barra = pestanas([['resumen', 'Resumen', 'barras', url('resumen')], ['piezas', 'Piezas', 'cubo', url('piezas')], ['correccion', 'Corrección', 'ok', url('correccion')], ['historial', 'Historial', 'historial', url('historial')]], t);
-  const cuerpo = t === 'resumen' ? pestanaResumen(e, d) : t === 'correccion' ? pestanaCorreccion(e, d) : t === 'historial' ? await pestanaHistorial(B, e) : pestanaPiezas(e, d, archivo);
+  const cuerpo = t === 'resumen' ? pestanaResumen(e, d) : t === 'correccion' ? pestanaCorreccion(e, d, archivo) : t === 'historial' ? await pestanaHistorial(B, e) : pestanaPiezas(e, d);
 
-  const out = [migas([['Clases', '#clases'], [e.clase, '#clases'], [e.proyecto?.nombre || 'Sin proyecto', '#proyectos/' + e.proyecto_id, 'capas'], [e.quien]])];
+  const claseDe = e.proyecto?.grupo || e.grupo;
+  const out = [migas([['Clases', '#clases', 'birrete'], [claseDe?.nombre || 'Sin clase', '#clases/' + (claseDe?.id || 'sin'), 'birrete'], [e.proyecto?.nombre || 'Sin proyecto', '#proyectos/' + e.proyecto_id, 'capas'], [e.quien]])];
   if (corrId && d.corr && e.corr && d.corr.id !== e.corr.id) out.push(h(`<p class="alerta">${ico('historial')}<span>Estás viendo una versión anterior de la corrección. <a href="${url('correccion')}">Ver la actual</a></span></p>`));
-  if (t === 'piezas') {
-    // como en el diseño: la cabecera y las pestañas van sobre la tabla, y el detalle sube hasta arriba
-    $('.principal', cuerpo).prepend(...out, cab, barra);
-    return [cuerpo];
-  }
   return [...out, cab, barra, cuerpo];
 };
