@@ -665,6 +665,8 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 .fallo dt .ico { width: 14px; height: 14px; }
 .fallo dd { margin: 3px 0 0; font-size: 13.5px; line-height: 1.5; }
 .fallo dd p, .fallo-resto p { margin: 0; }
+.fallo dd ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.fallo dd li { padding-left: 2px; }
 .sin-fallos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 10px; color: var(--suave); text-align: center; }
 .sin-fallos .ico { color: var(--ok); }
 .propuesta { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borde); }

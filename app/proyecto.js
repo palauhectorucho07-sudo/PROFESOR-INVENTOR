@@ -100,7 +100,10 @@ function subirArchivosProyecto(proyecto) {
     enviar.disabled = false; cancelar.disabled = false;
     enviar.innerHTML = `${ico('subir', 'p')}Subir`;
     if (hechos === archivos.length) $('#d-aviso').close();
-    if (hechos) { await pintar(true); avisar(hechos === 1 ? 'Archivo subido.' : `${hechos} archivos subidos.`); }
+    if (hechos && tipo === 'rubrica') {   // la rúbrica subida no cuenta en la nota hasta leerla y guardar sus puntos: te lleva allí
+      location.hash = `#proyectos/${proyecto.id}/rubrica`;
+      avisar('Rúbrica subida. Pulsa «Leer» y luego «Guardar los puntos» para que cuente en la nota.');
+    } else if (hechos) { await pintar(true); avisar(hechos === 1 ? 'Archivo subido.' : `${hechos} archivos subidos.`); }
   };
   dialogo(`Subir archivos · ${proyecto.nombre}`, f);
 }

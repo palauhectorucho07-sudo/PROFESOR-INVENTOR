@@ -334,7 +334,9 @@ function panelFallos(e, d) {
     b.onclick = () => { filtro = k; pinta(); };
     chips.append(b);
   }
-  const dato = (icono, titulo, v) => v ? `<div><dt>${ico(icono)}${titulo}</dt><dd>${markdown(v)}</dd></div>` : '';
+  // Un párrafo con muchas frases cortas (p. ej. una lista de medidas mal) se lee mejor en líneas sueltas
+  const enLineas = v => { const fr = String(v).split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑØ¿¡])/).map(s => s.trim()).filter(Boolean); return fr.length >= 4 && !/^\s*[-*]/m.test(v) ? fr.map(s => '- ' + s).join('\n') : v; };
+  const dato = (icono, titulo, v) => v ? `<div><dt>${ico(icono)}${titulo}</dt><dd>${markdown(titulo === 'Por qué' ? enLineas(v) : v)}</dd></div>` : '';
   todos.forEach((x, i) => {
     const t = window.Correccion.TIPOS[x.tipo] || { n: 'Aviso', c: '#8b90a0' }, f = x.fila;
     const dueno = f.pieza
