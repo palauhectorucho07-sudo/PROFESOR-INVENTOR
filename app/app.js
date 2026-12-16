@@ -15,7 +15,7 @@ function ponerTema(oscuro) {
 
 /* ---------------- Menú lateral ---------------- */
 // Un solo menú, siempre igual: lo que hay en cada pantalla se ve dentro de ella, no en barras alrededor
-const LATERAL = [['inicio', 'Inicio', 'inicio'], ['clases', 'Clases', 'birrete'], ['proyectos', 'Proyectos', 'capas'], ['correcciones', 'Correcciones', 'ok'], ['aprendizajes', 'Criterios', 'libro'], '-', ['ajustes', 'Ajustes', 'ajustes']];
+const LATERAL = [['inicio', 'Inicio', 'inicio'], ['clases', 'Clases', 'birrete'], ['proyectos', 'Proyectos', 'capas'], ['correcciones', 'Correcciones', 'ok'], '-', ['ajustes', 'Ajustes', 'ajustes']];
 const seccionDe = pagina => ({ alumno: 'proyectos', explorador: 'proyectos', analisis: 'ajustes', trabajos: 'ajustes', pc: 'ajustes', recursos: 'proyectos' })[pagina] || pagina;
 
 function pintarMenus(pagina) {

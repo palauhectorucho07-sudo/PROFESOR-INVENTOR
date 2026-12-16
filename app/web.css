@@ -368,7 +368,7 @@ dialog.arriba-del-todo { margin-top: 12vh; }
 .dialogo h2 { font-size: 20px; letter-spacing: -.03em; }
 .renombrar-fila { margin: 10px 0 0; }
 .renombrar label { display: block; font-weight: 560; font-size: 13px; margin-top: 14px; }
-.renombrar input, .renombrar select { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
+.renombrar input, .renombrar select, .renombrar textarea { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
 .renombrar .error { color: var(--mal-t); font-size: 13px; margin-top: 6px; }
 .renombrar .herramientas { margin-top: 18px; }
 .dialogo-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -630,3 +630,49 @@ main#vista { padding: 24px 32px 56px; }
   main#vista { padding: 16px 14px 40px; }
 }
 
+
+/* ---------- Todos los fallos, en tarjetas (Resumen del alumno) ---------- */
+.fallos-barra { display: flex; gap: 3px; height: 10px; margin-bottom: 16px; }
+.fallos-barra i { min-width: 10px; border-radius: var(--pildora); background: var(--suave); }
+.fallos-barra i[data-n="grave"] { background: var(--mal); }
+.fallos-barra i[data-n="medio"] { background: var(--aviso); }
+.fallos-barra i[data-n="leve"] { background: var(--leve); }
+.fallos-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.fallo-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 5px 16px 5px 6px; border: 1px solid var(--borde); border-radius: var(--pildora); background: var(--panel); color: var(--texto); font-weight: 560; transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s var(--salida); }
+.fallo-chip b { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--pildora); background: var(--panel2); font-size: 13px; font-weight: 640; }
+.fallo-chip:hover { border-color: var(--borde-fuerte); }
+.fallo-chip:active { transform: scale(.97); }
+.fallo-chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: var(--sobre-tinta); }
+.fallo-chip[aria-pressed="true"] b { background: color-mix(in srgb, var(--sobre-tinta) 22%, transparent); color: var(--sobre-tinta); }
+.fallos-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.fallo { position: relative; min-width: 0; padding: 18px 18px 16px 22px; overflow: hidden; background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio-m); transition: transform .2s var(--salida), box-shadow .2s ease, border-color .2s ease; }
+.fallo::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c, var(--suave)); }
+.fallo:hover { transform: translateY(-2px); box-shadow: var(--sombra); border-color: var(--borde-fuerte); }
+.fallo[hidden] { display: none; }
+.fallo > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.fallo-nivel { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 9px; border-radius: var(--pildora); font-size: 12px; font-weight: 640; letter-spacing: .01em; background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 62%, var(--texto)); }
+.fallo-nivel::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.fallo-pieza { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; color: var(--suave); font-size: 12.5px; font-weight: 520; }
+.fallo-pieza > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fallo-pieza .mini-pieza { width: 26px; height: 26px; border-radius: 8px; }
+.fallo-pieza .mini-pieza .ico { width: 16px; height: 16px; }
+a.fallo-pieza:hover { color: var(--texto); }
+a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.fallo h3 { margin: 12px 0 0; font-size: 15px; line-height: 1.38; font-weight: 620; letter-spacing: -.005em; }
+.fallo-resto { margin-top: 6px; color: var(--suave); font-size: 13.5px; }
+.fallo dl { display: grid; gap: 11px; margin: 14px 0 0; padding-top: 13px; border-top: 1px solid var(--borde); }
+.fallo dt { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--suave); }
+.fallo dt .ico { width: 14px; height: 14px; }
+.fallo dd { margin: 3px 0 0; font-size: 13.5px; line-height: 1.5; }
+.fallo dd p, .fallo-resto p { margin: 0; }
+.sin-fallos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 10px; color: var(--suave); text-align: center; }
+.sin-fallos .ico { color: var(--ok); }
+.propuesta { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borde); }
+.propuesta .fallo { margin-bottom: 12px; }
+.propuesta .fallo:hover { transform: none; box-shadow: none; }
+.propuesta .herramientas { margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fallos-rejilla .fallo { animation: entra .5s var(--salida) both; animation-delay: calc(var(--i, 0) * 45ms); }
+}
+.fallo .casilla { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 560; color: var(--suave); cursor: pointer; }
+.fallo .casilla input { display: inline-block; width: auto; margin: 0; }
