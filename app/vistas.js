@@ -39,7 +39,6 @@ function anillo(valor, max, texto, sub) {
 VISTAS.inicio = async () => {
   const B = await base();
   const corregidos = B.trabajos.filter(t => t.corr);
-  const pendientes = B.trabajos.filter(t => !t.corr);
   const notas = corregidos.map(t => t.corr.nota).filter(n => n != null).map(Number);
   const ahora = new Date().getHours();
   const saludo = ahora < 14 ? 'Buenos días' : ahora < 21 ? 'Buenas tardes' : 'Buenas noches';
@@ -49,9 +48,10 @@ VISTAS.inicio = async () => {
   const cab = h(`<header class="saludo entra"><div><h1>${esc(saludo)}, ${esc(nombre)}</h1><p>${esc(hoyTxt.charAt(0).toUpperCase() + hoyTxt.slice(1))}</p></div></header>`);
 
   // 1. Lo que falta por corregir: lo más importante, en negro
-  const foco = h(`<section class="foco entra" style="--i:1"><h2>Entregas por corregir</h2>
-    <p class="cifra-foco">${pendientes.length}<small>${pendientes.length ? 'esperando' : 'todo corregido'}</small></p>
-    <div class="pie"><button type="button" class="b grande">${ico('subir', 'p')}Corregir una entrega</button>${pendientes.length ? '<a class="b grande plano" href="#trabajos">Ver cómo van</a>' : ''}</div></section>`);
+  // (sin contador de pendientes: al subir una entrega, cómo va se ve en el panel de abajo a la izquierda)
+  const foco = h(`<section class="foco entra" style="--i:1"><h2>Corregir</h2>
+    <p class="titulo-foco">Sube una entrega y la corrijo<small>Mientras tanto, mira cómo va abajo a la izquierda.</small></p>
+    <div class="pie"><button type="button" class="b grande">${ico('subir', 'p')}Corregir una entrega</button></div></section>`);
   $('button', foco).onclick = () => corregirEntrega();
 
   // 2. Nota media, en un anillo
