@@ -58,6 +58,84 @@ const campoArchivo = tipo => {
   return c;
 };
 
+/* ---------------- Regla propia del proyecto ----------------
+   Un detalle que normalmente da igual pero que la profesora quiere que cuente en ESTE proyecto, para todos los alumnos.
+   Se escribe con sus palabras, con su gravedad (opcional), y la aplica la IA. Se guarda en la tabla reglas_proyecto. */
+const GRAVEDADES_REGLA = [['leve', 'Leve'], ['medio', 'Medio'], ['grave', 'Grave']];
+
+// El formulario: un cuadro para escribir y la gravedad (opcional). «previas» = las que ya tiene el proyecto.
+function campoReglas(previas = []) {
+  const prev = previas[0];
+  const c = h(`<div class="campo-reglas"><label>Regla del proyecto <small class="suave">(opcional)</small>
+    <textarea name="regla_texto" rows="3" maxlength="600" placeholder="Por ejemplo: no quiero chaflanes dibujados dentro del boceto de una extrusión"></textarea></label>
+    <label>Gravedad <small class="suave">(opcional)</small>
+    <select name="regla_gravedad"><option value="">Sin elegir</option>${GRAVEDADES_REGLA.map(([k, t]) => `<option value="${k}"${prev?.gravedad === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`);
+  $('textarea', c).value = prev?.texto || '';
+  return c;
+}
+// Lo escrito en el formulario: una regla, o ninguna si el cuadro está vacío. Sin gravedad elegida cuenta como Leve.
+function leerReglas(c) {
+  const t = $('textarea', c).value.replace(/\s+/g, ' ').trim().slice(0, 600);
+  return t ? [{ regla: null, texto: t, gravedad: $('select', c).value || 'leve' }] : [];
+}
+// Primero se añaden las nuevas y solo después se quitan las viejas: si algo falla no se pierde ninguna regla
+async function guardarReglas(proyectoId, reglas) {
+  const viejas = await db.from('reglas_proyecto').select('id').eq('proyecto_id', proyectoId);
+  if (viejas.error) return textoReglas(viejas.error);
+  if (reglas.length) {
+    const ins = await db.from('reglas_proyecto').insert(reglas.map((x, i) => ({ proyecto_id: proyectoId, orden: i + 1, regla: x.regla, texto: x.texto, gravedad: x.gravedad })));
+    if (ins.error) return textoReglas(ins.error);
+  }
+  const ids = (viejas.data || []).map(x => x.id);
+  if (ids.length) {
+    const del = await db.from('reglas_proyecto').delete().in('id', ids);
+    if (del.error) return textoReglas(del.error);
+  }
+  return '';
+}
+function textoReglas(e) {
+  if (e && (e.code === '42P01' || e.code === 'PGRST205' || /reglas_proyecto/.test(e.message || ''))) return 'Las reglas del proyecto todavía no están activadas en la base de datos.';
+  return textoError(e, 'No se han podido guardar las reglas. Inténtalo otra vez.');
+}
+// Las reglas de un proyecto, o null si la base de datos aún no tiene la tabla
+async function reglasDe(proyectoId) {
+  const r = await db.from('reglas_proyecto').select('id, regla, texto, gravedad').eq('proyecto_id', proyectoId).order('orden');
+  return r.error ? null : r.data;
+}
+// Editar las reglas de un proyecto que ya existe
+function editarReglas(p, previas, despues) {
+  const f = h(`<form class="renombrar"><div class="campos"></div>
+    <p class="error" role="alert" hidden></p>
+    <div class="herramientas"><button type="submit" class="b p">Guardar reglas</button><button type="button" class="b">Cancelar</button></div></form>`);
+  const campo = campoReglas(previas);
+  $('.campos', f).append(campo);
+  const error = $('.error', f), [guardar, cancelar] = $$('.herramientas button', f);
+  cancelar.onclick = () => $('#d-aviso').close();
+  f.onsubmit = async ev => {
+    ev.preventDefault(); error.hidden = true; guardar.disabled = true;
+    const problema = await guardarReglas(p.id, leerReglas(campo));
+    guardar.disabled = false;
+    if (problema) { error.textContent = problema; error.hidden = false; return; }
+    $('#d-aviso').close();
+    avisar('Reglas guardadas. Valen para los próximos alumnos que corrijas.');
+    despues?.();
+  };
+  dialogo(`Reglas · ${p.nombre}`, f);
+}
+// El panel de reglas de la página del proyecto
+async function panelReglas(p, despues) {
+  const reglas = await reglasDe(p.id);
+  if (reglas === null) return null;
+  const lista = reglas.length
+    ? `<ul class="reglas-lista">${reglas.map(r => `<li><span class="gravedad ${({ grave: 'Alta', medio: 'Media', leve: 'Baja' })[r.gravedad]}">${esc(({ grave: 'Grave', medio: 'Medio', leve: 'Leve' })[r.gravedad])}</span> ${esc(r.texto)}</li>`).join('')}</ul>`
+    : '<p class="vacio">Este proyecto no tiene reglas propias. Se corrige con los criterios de siempre.</p>';
+  const boton = h(`<button type="button" class="b">${ico('lapiz', 'p')}${reglas.length ? 'Cambiar reglas' : 'Añadir reglas'}</button>`);
+  boton.onclick = () => editarReglas(p, reglas, despues);
+  const el = panel('Reglas del proyecto', 'birrete', lista, h('<div class="herramientas"></div>'));
+  el.lastChild.append(boton);
+  return el;
+}
+
 // Lo que le falta a un proyecto para poder corregir a un alumno: solo su plano.
 // El modelo de referencia y la rúbrica son opcionales (sin ellos se corrige igual, pero con menos comprobaciones).
 async function faltaBaseProyecto(p) {
@@ -177,11 +255,14 @@ function nuevoProyectoEn(grupo) {
     <p class="suave">El proyecto se crea dentro de <b>${esc(grupo.nombre)}</b>. El plano se sube ahora, una sola vez: después, cada alumno solo necesita su archivo. El modelo de referencia y la rúbrica son opcionales: los puedes añadir cuando quieras.</p>
     <label>Nombre del proyecto<input type="text" name="nombre" maxlength="120" required autocomplete="off" spellcheck="false" placeholder="Por ejemplo: CINTA TRANSPORTADORA"></label>
     <div class="campos"></div>
+    <div class="reglas-aqui"></div>
     <p class="suave">El nombre del proyecto lo puedes cambiar siempre que quieras.</p>
     <div class="alerta aviso-falta" role="alert" hidden></div>
     <p class="error" role="alert" hidden></p>
     <div class="herramientas"><button type="submit" class="b p">${ico('sumar', 'p')}Crear proyecto</button><button type="button" class="b">Cancelar</button></div></form>`);
   $('.campos', f).append(...['plano', 'referencia', 'rubrica'].map(campoArchivo));
+  const campoRegl = campoReglas();
+  $('.reglas-aqui', f).append(campoRegl);
   const error = $('.error', f), [crear, cancelar] = $$('.herramientas button', f);
   const decir = t => { error.textContent = t; error.hidden = false; };
   const textoCrear = crear.innerHTML;
@@ -192,10 +273,10 @@ function nuevoProyectoEn(grupo) {
   const quitarAviso = () => { if (!avisado) return; avisado = false; avisoFalta.hidden = true; crear.innerHTML = textoCrear; };
   f.addEventListener('change', quitarAviso);
   // lo ya creado, por si hay que reintentar la subida sin duplicar nada
-  let proy = null, ligado = false;
+  let proy = null, ligado = false, reglasGuardadas = false, problemaReglas = '';
   const hechos = new Set();
   f.onsubmit = async ev => {
-    ev.preventDefault(); error.hidden = true;
+    ev.preventDefault(); error.hidden = true; problemaReglas = '';
     const nombre = limpiaNombre(f.nombre.value);
     if (!nombre && !proy) return decir('Escribe el nombre del proyecto.');
     const mal = problemaArchivos(f, ['plano']);
@@ -222,6 +303,11 @@ function nuevoProyectoEn(grupo) {
       if (!ligado) { await ligarProyectoAClase(proy.id, grupo.id); ligado = true; }
       const problema = await subirCamposBase(f, proy, hechos, crear);
       if (problema) throw new Error(problema);
+      // Las reglas se guardan una sola vez; si fallan, el proyecto ya está creado y se pueden poner luego desde su página
+      if (!reglasGuardadas) {
+        const rs = leerReglas(campoRegl);
+        if (rs.length) { problemaReglas = await guardarReglas(proy.id, rs); if (!problemaReglas) reglasGuardadas = true; }
+      }
     } catch (err) {
       crear.disabled = false; cancelar.disabled = false; crear.innerHTML = textoCrear;
       return decir(err.message + (proy ? ' Lo ya creado se queda: pulsa otra vez para seguir donde se quedó.' : ''));
@@ -231,6 +317,7 @@ function nuevoProyectoEn(grupo) {
     const conRubrica = [...hechos].some(k => k.startsWith('rubrica|'));
     location.hash = conRubrica ? `#proyectos/${proy.id}/rubrica` : `#proyectos/${proy.id}`;
     const sinModelo = ![...hechos].some(k => k.startsWith('referencia|'));
+    if (problemaReglas) setTimeout(() => avisar(`El proyecto se ha creado, pero sus reglas no: ${problemaReglas} Puedes ponerlas desde la pestaña Rúbrica del proyecto.`, 12000), 300);
     avisar(conRubrica ? 'Listo. Pulsa «Leer» y luego «Guardar los puntos» para que la rúbrica cuente en la nota.' : `Listo: «${proy.nombre}» ya tiene su plano${sinModelo ? '' : ' y su modelo'}. Sube el archivo de cada alumno con «Subir entrega».${sinModelo ? ' Se corregirá sin comprobar medidas hasta que añadas el modelo de referencia.' : ''}`, 9000);
   };
   dialogo(`Nuevo proyecto · ${grupo.nombre}`, f);

@@ -252,8 +252,10 @@ async function rubricaProyecto(p) {
     pedir(db.from('criterios').select('texto').eq('proyecto_id', id).order('orden')),
     pedir(db.from('catalogo_errores').select('pieza, error, como_arreglar, gravedad_habitual').eq('proyecto_id', id).order('orden'))
   ]);
+  const reglas = await panelReglas(p, () => pintar(true));
   return [
     panelPuntos(p, archivos),
+    ...(reglas ? [reglas] : []),
     ...(rubrica.length ? [panel('Rúbrica leída en el PC', 'rejilla', tablaSimple(['Apartado', 'Qué mide', 'Puntos', 'Reparto'], rubrica.map(r => `<tr><td>${esc(r.apartado)}</td><td>${esc(r.que_mide)}</td><td>${esc(nota(r.puntos))}</td><td>${esc(r.reparto)}</td></tr>`)))] : []),
     panel('Criterios del proyecto', 'birrete', criterios.length ? `<ul class="md">${criterios.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ul>` : '<p class="vacio">Ninguno.</p>'),
     panel('Errores aprendidos', 'bombilla', errores.length ? tablaSimple(['Pieza', 'Error', 'Cómo se arregla', 'Gravedad'], errores.map(e => `<tr><td>${esc(e.pieza)}</td><td>${esc(e.error)}</td><td>${esc(e.como_arreglar)}</td><td>${GRAVEDAD_TXT(e.gravedad_habitual)}</td></tr>`)) : '<p class="vacio">Ninguno.</p>')
