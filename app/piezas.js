@@ -57,6 +57,7 @@ function menu(boton, cosas) {
     const dentro = `${c.i ? ico(c.i) : ''}<span>${esc(c.t)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</span>`;
     const op = c.href ? h(`<a role="menuitem" href="${esc(c.href)}">${dentro}</a>`)
       : h(`<button type="button" role="menuitem"${c.apagado ? ` disabled title="${PRONTO}"` : ''}>${dentro}</button>`);
+    if (c.peligro) op.classList.add('peligro');
     op.addEventListener('click', () => { cerrarMenu(); c.fn?.(); });
     el.append(op);
   }

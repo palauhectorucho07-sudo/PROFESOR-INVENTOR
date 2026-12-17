@@ -125,6 +125,26 @@ async function listaProyectos() {
   return [cabeceraPagina('capas', 'Proyectos', 'Todos tus proyectos. Para crear uno nuevo, entra en su clase.'), busca, rejilla];
 }
 
+// Borra el trabajo de un alumno en este proyecto: todas sus entregas, con sus piezas, correcciones y el archivo subido.
+// El alumno sigue en la clase (solo se quita su trabajo de este proyecto).
+async function borrarEntregasAlumno(p, a) {
+  const B = await base();
+  const mias = B.entregas.filter(e => e.proyecto_id === p.id && claveAlumno(e) === claveAlumno(a.t));
+  if (!mias.length) return;
+  const n = mias.length;
+  if (!confirm(`¿Borrar el trabajo de ${a.quien} en «${p.nombre}»?\n\nSe borra ${n === 1 ? 'su entrega' : `sus ${n} entregas`}, con las correcciones y el archivo subido. No se puede deshacer.\nEl alumno sigue en la clase.`)) return;
+  // primero los archivos: si falla, no se toca nada más y se puede repetir
+  const rutas = mias.map(e => e.ruta_almacen).filter(Boolean);
+  if (rutas.length) {
+    const { error } = await db.storage.from('entregas').remove(rutas);
+    if (error) return avisar('No se ha podido borrar el archivo. No se ha borrado nada más: inténtalo otra vez.');
+  }
+  const { error } = await db.from('entregas').delete().in('id', mias.map(e => e.id));
+  if (error) return avisar('No se ha podido borrar el trabajo. Inténtalo otra vez.');
+  _leido = 0;
+  await pintar(true);
+  avisar(`Trabajo de ${a.quien} borrado.`);
+}
 VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   if (!id) return listaProyectos();
   const B = await base();
@@ -171,7 +191,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
       { t: 'Última actividad', clase: 'menos', valor: a => a.actividad || '', pinta: a => a.actividad ? esc(cuando(a.actividad)) : '<span class="suave">Aún sin entrega</span>' }
     ],
     alPulsar: a => { if (a.t) location.hash = `#alumno/${a.t.id}/piezas`; },
-    menuFila: a => [...(a.t ? [{ t: "Ver las piezas", i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: "Todavía sin entrega" }]), ...(a.al ? [{ t: "Cambiar nombre", i: "lapiz", fn: () => cambiarNombre("alumnos", a.al.id, a.al.nombre, "Nombre del alumno", a.codigo) }] : [])],
+    menuFila: a => [...(a.t ? [{ t: "Ver las piezas", i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: "Todavía sin entrega" }]), ...(a.al ? [{ t: "Cambiar nombre", i: "lapiz", fn: () => cambiarNombre("alumnos", a.al.id, a.al.nombre, "Nombre del alumno", a.codigo) }] : []), ...(a.t ? [{ t: "Borrar", i: "papelera", peligro: true, fn: () => borrarEntregasAlumno(p, a) }] : [])],
     nadaTxt: 'Todavía no hay estudiantes en este proyecto.'
   });
 

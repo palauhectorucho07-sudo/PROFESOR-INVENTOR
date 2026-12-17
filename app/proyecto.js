@@ -63,17 +63,28 @@ const campoArchivo = tipo => {
    Se escribe con sus palabras, con su gravedad (opcional), y la aplica la IA. Se guarda en la tabla reglas_proyecto. */
 const GRAVEDADES_REGLA = [['leve', 'Leve'], ['medio', 'Medio'], ['grave', 'Grave']];
 
-// El formulario: filas con un cuadro para escribir y, a su derecha, la gravedad (opcional); el botón «+» añade otra fila.
-// «previas» = las reglas que ya tiene el proyecto.
+// El formulario: filas con un cuadro para escribir y, a su derecha, la gravedad (opcional) y un botón para quitar esa regla;
+// el botón «+» de abajo añade otra fila. «previas» = las reglas que ya tiene el proyecto.
 function campoReglas(previas = []) {
-  const c = h(`<div class="campo-reglas"><div class="reglas-filas"></div><button type="button" class="b solo chico" title="Añadir otra regla" aria-label="Añadir otra regla">${ico('sumar', 'p')}</button></div>`);
+  const c = h(`<div class="campo-reglas">
+    <div class="reglas-cab"><span>Regla del proyecto <small class="suave">(opcional)</small></span><span>Gravedad <small class="suave">(opcional)</small></span><i></i></div>
+    <div class="reglas-filas"></div>
+    <button type="button" class="b solo chico" title="Añadir otra regla" aria-label="Añadir otra regla">${ico('sumar', 'p')}</button></div>`);
   const filas = $('.reglas-filas', c);
+  // solo la primera fila lleva el ejemplo; las demás, «Otra regla»
+  const ejemplo = () => [...filas.children].forEach((f, i) => { $('textarea', f).placeholder = i ? 'Otra regla' : 'Por ejemplo: no quiero chaflanes dibujados dentro del boceto de una extrusión'; });
   const nueva = (texto = '', gravedad = '') => {
-    const primera = !filas.children.length;
-    const f = h(`<div class="regla-fila"><label>${primera ? 'Regla del proyecto <small class="suave">(opcional)</small>' : ''}<textarea rows="3" maxlength="600" aria-label="Regla del proyecto" placeholder="${primera ? 'Por ejemplo: no quiero chaflanes dibujados dentro del boceto de una extrusión' : 'Otra regla'}"></textarea></label>
-      <label>${primera ? 'Gravedad <small class="suave">(opcional)</small>' : ''}<select aria-label="Gravedad"><option value="">Sin elegir</option>${GRAVEDADES_REGLA.map(([k, t]) => `<option value="${k}"${gravedad === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`);
+    const f = h(`<div class="regla-fila"><textarea rows="3" maxlength="600" aria-label="Regla del proyecto" placeholder=""></textarea>
+      <select aria-label="Gravedad"><option value="">Sin elegir</option>${GRAVEDADES_REGLA.map(([k, t]) => `<option value="${k}"${gravedad === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <button type="button" class="b solo chico peligro" title="Quitar esta regla" aria-label="Quitar esta regla">${ico('papelera', 'p')}</button></div>`);
     $('textarea', f).value = texto;
+    // quitar una fila; si es la única, se queda vacía en vez de desaparecer
+    $('button', f).onclick = () => {
+      if (filas.children.length > 1) { f.remove(); ejemplo(); }
+      else { $('textarea', f).value = ''; $('select', f).value = ''; $('textarea', f).focus(); }
+    };
     filas.append(f);
+    ejemplo();
     return f;
   };
   (previas.length ? previas : [{}]).forEach(r => nueva(r.texto || '', r.gravedad || ''));
