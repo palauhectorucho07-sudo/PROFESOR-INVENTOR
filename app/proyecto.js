@@ -63,20 +63,26 @@ const campoArchivo = tipo => {
    Se escribe con sus palabras, con su gravedad (opcional), y la aplica la IA. Se guarda en la tabla reglas_proyecto. */
 const GRAVEDADES_REGLA = [['leve', 'Leve'], ['medio', 'Medio'], ['grave', 'Grave']];
 
-// El formulario: un cuadro para escribir y la gravedad (opcional). «previas» = las que ya tiene el proyecto.
+// El formulario: filas con un cuadro para escribir y, a su derecha, la gravedad (opcional); el botón «+» añade otra fila.
+// «previas» = las reglas que ya tiene el proyecto.
 function campoReglas(previas = []) {
-  const prev = previas[0];
-  const c = h(`<div class="campo-reglas"><label>Regla del proyecto <small class="suave">(opcional)</small>
-    <textarea name="regla_texto" rows="3" maxlength="600" placeholder="Por ejemplo: no quiero chaflanes dibujados dentro del boceto de una extrusión"></textarea></label>
-    <label>Gravedad <small class="suave">(opcional)</small>
-    <select name="regla_gravedad"><option value="">Sin elegir</option>${GRAVEDADES_REGLA.map(([k, t]) => `<option value="${k}"${prev?.gravedad === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`);
-  $('textarea', c).value = prev?.texto || '';
+  const c = h(`<div class="campo-reglas"><div class="reglas-filas"></div><button type="button" class="b solo chico" title="Añadir otra regla" aria-label="Añadir otra regla">${ico('sumar', 'p')}</button></div>`);
+  const filas = $('.reglas-filas', c);
+  const nueva = (texto = '', gravedad = '') => {
+    const primera = !filas.children.length;
+    const f = h(`<div class="regla-fila"><label>${primera ? 'Regla del proyecto <small class="suave">(opcional)</small>' : ''}<textarea rows="3" maxlength="600" aria-label="Regla del proyecto" placeholder="${primera ? 'Por ejemplo: no quiero chaflanes dibujados dentro del boceto de una extrusión' : 'Otra regla'}"></textarea></label>
+      <label>${primera ? 'Gravedad <small class="suave">(opcional)</small>' : ''}<select aria-label="Gravedad"><option value="">Sin elegir</option>${GRAVEDADES_REGLA.map(([k, t]) => `<option value="${k}"${gravedad === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`);
+    $('textarea', f).value = texto;
+    filas.append(f);
+    return f;
+  };
+  (previas.length ? previas : [{}]).forEach(r => nueva(r.texto || '', r.gravedad || ''));
+  $(':scope > button', c).onclick = () => $('textarea', nueva()).focus();
   return c;
 }
-// Lo escrito en el formulario: una regla, o ninguna si el cuadro está vacío. Sin gravedad elegida cuenta como Leve.
+// Lo escrito en el formulario: una regla por cada cuadro con texto. Sin gravedad elegida cuenta como Leve.
 function leerReglas(c) {
-  const t = $('textarea', c).value.replace(/\s+/g, ' ').trim().slice(0, 600);
-  return t ? [{ regla: null, texto: t, gravedad: $('select', c).value || 'leve' }] : [];
+  return $$('.regla-fila', c).map(f => ({ regla: null, texto: $('textarea', f).value.replace(/\s+/g, ' ').trim().slice(0, 600), gravedad: $('select', f).value || 'leve' })).filter(r => r.texto);
 }
 // Primero se añaden las nuevas y solo después se quitan las viejas: si algo falla no se pierde ninguna regla
 async function guardarReglas(proyectoId, reglas) {

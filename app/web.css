@@ -702,9 +702,10 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 .renombrar .campos .campo-archivo:first-child { margin-top: 6px; }
 
 /* Regla propia del proyecto: el cuadro de texto y, a su derecha, la gravedad */
-.renombrar .campo-reglas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; }
-.renombrar .campo-reglas > label:first-child { flex: 1 1 220px; min-width: 0; }
-.renombrar .campo-reglas > label:last-child { flex: 0 0 130px; }
+.renombrar .regla-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; margin-bottom: 10px; }
+.renombrar .regla-fila > label:first-child { flex: 1 1 220px; min-width: 0; }
+.renombrar .regla-fila > label:last-child { flex: 0 0 130px; }
+.renombrar .campo-reglas > .b { margin-top: 2px; }
 .reglas-lista { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .reglas-lista li { display: flex; align-items: baseline; gap: 10px; }
 
