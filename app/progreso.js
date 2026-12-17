@@ -86,7 +86,9 @@ function pintarActividad(activos) {
   if (!caja) return;
   caja.hidden = !activos.length || ruta().pagina === 'trabajos';
   if (caja.hidden) return;
-  caja.innerHTML = activos.map(t => `<a class="act-tarjeta" href="#trabajos"><span class="act-titulo">${ico(t.estado === 'pendiente' ? 'reloj' : 'rotar', 'p')}${esc(t.titulo || t.script)}</span>${htmlProgreso(t)}</a>`).join('');
+  const html = activos.map(t => `<a class="act-tarjeta" href="#trabajos"><span class="act-titulo">${ico(t.estado === 'pendiente' ? 'reloj' : 'rotar', 'p')}${esc(t.titulo || t.script)}</span>${htmlProgreso(t)}</a>`).join('');
+  if (caja._html === html) return;   // igual que lo que ya se ve: no se toca (no parpadea ni se reinicia el giro)
+  caja._html = html; caja.innerHTML = html;
 }
 
 // Repasa los trabajos, pinta el panel y avisa de los que acaban de terminar

@@ -25,9 +25,16 @@ function pintarMenus(pagina) {
 function cerrarCajon() { $('#app').classList.remove('cajon'); $('#b-menu').setAttribute('aria-expanded', 'false'); }
 
 // El PC con Inventor, abajo del menú: encendido o apagado, y si hay algo nuevo en sus trabajos
+let _pcSinLatido = 0;
 async function pintarEstadoPC() {
   const pc = await estadoPC();
   const caja = $('#estado-pc');
+  // Si hay una corrección en curso, el PC está claramente encendido (aunque esté tan ocupado que tarde en avisar).
+  // Y un solo repaso en que parezca apagado no basta para decirlo: tiene que pasar 3 veces seguidas (sin parpadeos).
+  const trabajando = _ultimosActivos.some(t => t.estado === 'en_curso');
+  if (trabajando) pc.vivo = true;
+  if (pc.vivo) _pcSinLatido = 0;
+  else if (++_pcSinLatido < 3 && caja.classList.contains('vivo')) return;
   caja.classList.toggle('vivo', pc.vivo);
   $('small', caja).textContent = pc.vivo ? 'Encendido' : pc.ultimo ? 'Apagado · ' + cuando(pc.ultimo) : 'Sin conectar';
   // encendido: sus trabajos; apagado o sin conectar: la página para descargar el programa
@@ -70,9 +77,9 @@ function botonVolver(pagina, resto, v) {
 async function pintar(enSitio = false) {
   const { pagina, resto } = ruta();
   const v = $('#vista'), mio = ++turno;
-  cerrarMenu();
   const arriba = v.scrollTop;
   if (!enSitio) {
+    cerrarMenu();
     cerrarCajon();
     pintarMenus(pagina);
     v.replaceChildren(h('<div class="cargando" role="status"><span class="sr">Cargando…</span><i></i><i></i><i></i></div>'));
@@ -81,6 +88,11 @@ async function pintar(enSitio = false) {
   try {
     const nodos = await VISTAS[pagina](resto);
     if (mio !== turno) return;
+    // Repintado «en el sitio» (avisos en directo, cada 30 s): si lo nuevo es idéntico a lo que ya se ve, no se toca nada.
+    // Así no parpadea, no se reinician las animaciones ni se pierde lo que se estaba haciendo.
+    const firma = pagina + '/' + resto.join('/') + '\u0002' + nodos.map(n => n.outerHTML ?? String(n.textContent ?? n)).join('\u0001');
+    if (enSitio && v._firma === firma && v.dataset.pagina === pagina) return;
+    v._firma = firma;
     v.replaceChildren(...nodos);
     botonVolver(pagina, resto, v);
     v.dataset.pagina = pagina;

@@ -328,7 +328,7 @@ function lapiz(cab, etiqueta, fn) {
 // El PC está encendido (con la app abierta) si ha dado señales hace menos de 90 segundos
 async function estadoPC() {
   const l = await pedir(db.from('dispositivos').select('nombre, ultimo_latido').eq('revocado', false));
-  const vivo = l.find(d => d.ultimo_latido && Date.now() - new Date(d.ultimo_latido) < 90000);
+  const vivo = l.find(d => d.ultimo_latido && Date.now() - new Date(d.ultimo_latido) < 150000);
   return { vivo: !!vivo, nombre: vivo?.nombre, ultimo: l.map(d => d.ultimo_latido).filter(Boolean).sort().pop() };
 }
 
