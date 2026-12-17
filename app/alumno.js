@@ -494,6 +494,9 @@ VISTAS.alumno = async ([eid, tab = 'piezas', archivo], corrId) => {
     ...(e.ruta_almacen && e.proyecto ? [{ t: 'Volver a corregir', i: 'rotar', fn: () => volverACorregir(e) }] : []),
     { t: e.alumno ? 'Cambiar el nombre del alumno' : 'Ponerle nombre al alumno', i: 'lapiz', fn: () => e.alumno ? cambiarNombre('alumnos', e.alumno.id, e.alumno.nombre, 'Nombre del alumno', e.codigo) : nombrarAlumnoDeEntrega(e) },
     { t: 'Ver en el proyecto', i: 'capas', href: '#proyectos/' + e.proyecto_id },
+    '-',
+    ...(e.proyecto ? [{ t: 'Borrar esta entrega', i: 'papelera', peligro: true, fn: () => borrarUnaEntrega(e, '#proyectos/' + e.proyecto_id + '/estudiantes') }] : []),
+    ...(e.alumno ? [{ t: 'Eliminar alumno', i: 'papelera', peligro: true, fn: () => eliminarAlumno(e.alumno, '#proyectos/' + e.proyecto_id + '/estudiantes') }] : []),
     ...(d.analisisId ? [{ t: 'Ver el análisis automático', i: 'barras', href: '#analisis/' + d.analisisId }] : []),
     ...(d.corr ? [{ t: 'Descargar el texto (.md)', i: 'descargar', fn: () => descargar(`CORRECCION_${e.codigo}_${d.corr.fecha || ''}.md`, d.doc) }] : [])
   ]);

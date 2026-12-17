@@ -125,26 +125,6 @@ async function listaProyectos() {
   return [cabeceraPagina('capas', 'Proyectos', 'Todos tus proyectos. Para crear uno nuevo, entra en su clase.'), busca, rejilla];
 }
 
-// Borra el trabajo de un alumno en este proyecto: todas sus entregas, con sus piezas, correcciones y el archivo subido.
-// El alumno sigue en la clase (solo se quita su trabajo de este proyecto).
-async function borrarEntregasAlumno(p, a) {
-  const B = await base();
-  const mias = B.entregas.filter(e => e.proyecto_id === p.id && claveAlumno(e) === claveAlumno(a.t));
-  if (!mias.length) return;
-  const n = mias.length;
-  if (!confirm(`¿Borrar el trabajo de ${a.quien} en «${p.nombre}»?\n\nSe borra ${n === 1 ? 'su entrega' : `sus ${n} entregas`}, con las correcciones y el archivo subido. No se puede deshacer.\nEl alumno sigue en la clase.`)) return;
-  // primero los archivos: si falla, no se toca nada más y se puede repetir
-  const rutas = mias.map(e => e.ruta_almacen).filter(Boolean);
-  if (rutas.length) {
-    const { error } = await db.storage.from('entregas').remove(rutas);
-    if (error) return avisar('No se ha podido borrar el archivo. No se ha borrado nada más: inténtalo otra vez.');
-  }
-  const { error } = await db.from('entregas').delete().in('id', mias.map(e => e.id));
-  if (error) return avisar('No se ha podido borrar el trabajo. Inténtalo otra vez.');
-  _leido = 0;
-  await pintar(true);
-  avisar(`Trabajo de ${a.quien} borrado.`);
-}
 VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   if (!id) return listaProyectos();
   const B = await base();
@@ -154,6 +134,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const corrs = B.correcciones.filter(c => c.entrega?.proyecto_id === id);
   const claseNombre = p.grupo?.nombre || '';
   const grupos = new Set(trabajos.map(t => t.grupo?.id).filter(Boolean));
+  if (p.grupo?.id) grupos.add(p.grupo.id);
   const entregados = new Set(trabajos.map(claveAlumno));
   const alumnos = [
     ...trabajos.map(t => ({ codigo: t.codigo, quien: t.quien, al: t.alumno, clase: t.clase, t, estado: estadoProyecto(t), version: B.entregas.filter(e => e.proyecto_id === id && claveAlumno(e) === claveAlumno(t)).length, nota: t.corr?.nota ?? null, actividad: t.corr?.creado || t.corr?.fecha || t.creado })),
@@ -170,7 +151,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
   const subir = h(`<button type="button" class="b p">${ico('subir', 'p')}Subir entrega</button>`);
   subir.onclick = () => subirEntrega(p);
   // lo que se usa poco va en «Más opciones», para que la cabecera no se llene de botones
-  const mas = botonMas([{ t: 'Mover a otra clase', i: 'birrete', fn: () => moverProyecto(p) }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }]);
+  const mas = botonMas([{ t: 'Mover a otra clase', i: 'birrete', fn: () => moverProyecto(p) }, { t: 'Recursos y rúbricas', i: 'libro', href: '#recursos' }, '-', { t: 'Eliminar proyecto', i: 'papelera', peligro: true, fn: () => eliminarProyecto(p) }]);
   if (hechos.length) todosPdf.classList.remove('p');
   const out = [
     migas([['Clases', '#clases', 'birrete'], [claseNombre || 'Sin clase', '#clases/' + (p.grupo?.id || 'sin'), 'birrete'], [p.nombre, null, 'capas']]),
@@ -191,11 +172,15 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
       { t: 'Última actividad', clase: 'menos', valor: a => a.actividad || '', pinta: a => a.actividad ? esc(cuando(a.actividad)) : '<span class="suave">Aún sin entrega</span>' }
     ],
     alPulsar: a => { if (a.t) location.hash = `#alumno/${a.t.id}/piezas`; },
-    menuFila: a => [...(a.t ? [{ t: "Ver las piezas", i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: "Todavía sin entrega" }]), ...(a.al ? [{ t: "Cambiar nombre", i: "lapiz", fn: () => cambiarNombre("alumnos", a.al.id, a.al.nombre, "Nombre del alumno", a.codigo) }] : []), ...(a.t ? [{ t: "Borrar", i: "papelera", peligro: true, fn: () => borrarEntregasAlumno(p, a) }] : [])],
+    menuFila: a => [...(a.t ? [{ t: "Ver las piezas", i: 'cubo', href: `#alumno/${a.t.id}/piezas` }, { t: 'Ver la corrección', i: 'ok', href: `#alumno/${a.t.id}/correccion` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${a.t.id}/historial` }] : [{ cab: "Todavía sin entrega" }]), ...(a.al ? [{ t: "Cambiar nombre", i: "lapiz", fn: () => cambiarNombre("alumnos", a.al.id, a.al.nombre, "Nombre del alumno", a.codigo) }] : []), ...(a.t ? [{ t: "Borrar la entrega", i: "papelera", peligro: true, fn: () => borrarEntregasAlumno(p, a) }] : []), ...(a.al ? [{ t: "Eliminar alumno", i: "papelera", peligro: true, fn: () => eliminarAlumno(a.al) }] : [])],
     nadaTxt: 'Todavía no hay estudiantes en este proyecto.'
   });
 
-  if (t === 'estudiantes') return [...out, tablaAlumnos(25)];
+  if (t === 'estudiantes') {
+    const anadir = h(`<button type="button" class="b p">${ico('sumar', 'p')}Añadir alumno</button>`);
+    anadir.onclick = () => anadirAlumnos(p);
+    return [...out, h('<div class="barra-estudiantes"></div>').appendChild(anadir).parentNode, tablaAlumnos(25)];
+  }
 
   if (t === 'entregas') {
     const todas = B.entregas.filter(e => e.proyecto_id === id);
@@ -207,6 +192,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
         { t: 'Recibida', clase: 'menos', valor: e => e.recibida || e.creado || '', pinta: e => esc(cuando(e.recibida || e.creado)) },
         { t: 'Estado', valor: e => e.corr ? 0 : 1, pinta: e => insigniaDe(ESTADO_ALUMNO, e.corr ? 'corregido' : 'entregado') }
       ],
+      menuFila: e => [{ t: 'Ver las piezas', i: 'cubo', href: `#alumno/${e.id}/piezas` }, { t: 'Ver el historial', i: 'historial', href: `#alumno/${e.id}/historial` }, { t: 'Borrar esta entrega', i: 'papelera', peligro: true, fn: () => borrarUnaEntrega(e) }],
       alPulsar: e => { location.hash = `#alumno/${e.id}/piezas`; }, nadaTxt: 'Todavía no hay entregas.'
     })];
   }
@@ -332,7 +318,7 @@ VISTAS.clases = async ([id]) => {
     const nuevo = g ? h(`<button type="button" class="b p">${ico('sumar', 'p')}Nuevo proyecto</button>`) : null;
     if (nuevo) nuevo.onclick = () => nuevoProyectoEn(g);
     const cab = cabeceraPagina('birrete', g ? g.nombre : 'Sin clase',
-      g ? `${plural(lista.length, 'proyecto', 'proyectos')} · ${plural(alumnos.length, 'alumno', 'alumnos')}` : 'Proyectos que todavía no están en ninguna clase. Puedes moverlos desde su página.', nuevo);
+      g ? `${plural(lista.length, 'proyecto', 'proyectos')} · ${plural(alumnos.length, 'alumno', 'alumnos')}` : 'Proyectos que todavía no están en ninguna clase. Puedes moverlos desde su página.', nuevo, g ? botonMas([{ t: 'Eliminar clase', i: 'papelera', peligro: true, fn: () => eliminarClase(g) }]) : null);
     if (g) lapiz(cab, 'Cambiar el nombre de la clase', () => cambiarNombre('grupos', g.id, g.nombre, 'Nombre de la clase'));
     const rejilla = h('<div class="rejilla"></div>');
     rejilla.append(...(lista.length ? lista.map(p => fichaProyecto(B, p, false)) : [vacio(g ? 'Esta clase todavía no tiene proyectos. Crea el primero con «Nuevo proyecto».' : 'No hay proyectos sin clase.')]));

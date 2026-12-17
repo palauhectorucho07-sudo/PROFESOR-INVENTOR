@@ -728,3 +728,6 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 .renombrar label.casilla-ia small { display: block; color: var(--suave, #666); font-weight: 400; }
 
 @media (max-width: 420px) { .pestanas { gap: 2px; } .pestanas a, .pestanas button { padding: 0 10px; } }
+
+/* Botón «Añadir alumno» sobre la tabla de estudiantes */
+.barra-estudiantes { display: flex; justify-content: flex-end; margin: 0 0 12px; }
