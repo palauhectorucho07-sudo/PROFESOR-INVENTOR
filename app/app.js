@@ -92,6 +92,11 @@ async function pintar(enSitio = false) {
     // Así no parpadea, no se reinician las animaciones ni se pierde lo que se estaba haciendo.
     const firma = pagina + '/' + resto.join('/') + '\u0002' + nodos.map(n => n.outerHTML ?? String(n.textContent ?? n)).join('\u0001');
     if (enSitio && v._firma === firma && v.dataset.pagina === pagina) return;
+    // «Trabajos» cambia cada pocos segundos mientras se corrige: se actualiza lo que cambia sin rehacer lo demás
+    if (enSitio && pagina === 'trabajos' && v.dataset.pagina === pagina) {
+      const actuales = [...v.children].filter(x => !x.classList.contains('fila-volver'));
+      if (actuales.length === nodos.length && nodos.every((n, i) => fusionar(actuales[i], n))) { v._firma = firma; return; }
+    }
     v._firma = firma;
     v.replaceChildren(...nodos);
     botonVolver(pagina, resto, v);
@@ -101,7 +106,7 @@ async function pintar(enSitio = false) {
     document.title = `${h1 && pagina !== 'inicio' ? h1 + ' · ' : ''}Profesor Inventor`;
   } catch (e) {
     // sin sesion la base de datos responde 'permission denied': en vez de ese error, a la pantalla de entrar
-    if (!(await db.auth.getSession()).data.session) return sinSesion();
+    if (await sesionCerrada()) return sinSesion();
     if (mio === turno && !enSitio) v.replaceChildren(h(`<p class="alerta" role="alert">${ico('aviso')}<span>No se ha podido cargar: ${esc(e.message)}. Recarga la página para volver a intentarlo.</span></p>`));
   }
 }
@@ -205,8 +210,16 @@ async function cerrarSesion() { await db.auth.signOut({ scope: 'local' }); // 'l
   location.hash = ''; location.reload(); }
 
 function sinSesion() { location.hash = ''; location.reload(); }
+// ¿La sesión se ha cerrado DE VERDAD? Un corte de internet momentáneo (por ejemplo mientras el PC sube archivos y llena la conexión)
+// también hace que getSession() no devuelva nada al intentar renovarla, pero la sesión sigue guardada. Recargar la página por eso
+// era lo que se veía como «se apaga y vuelve enseguida». Solo se da por cerrada si ya no queda rastro de ella en este navegador.
+function hayRastroDeSesion() { try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return false; } }
+async function sesionCerrada() {
+  try { if ((await db.auth.getSession()).data.session) return false; } catch { /* sin red: se mira el rastro */ }
+  return !hayRastroDeSesion();
+}
 // si la sesion se cierra o caduca con la web abierta
-db.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && !$('#app').hidden) sinSesion(); });
+db.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && !$('#app').hidden) sesionCerrada().then(c => { if (c) sinSesion(); }); });
 
 const enMarcha = () => {
   const { pagina } = ruta();
@@ -248,7 +261,7 @@ async function empezar(sesion) {
   window.addEventListener('hashchange', () => { apuntarRecorrido(); pintar(); if (ruta().pagina === 'trabajos') revisarAvisos(); });
   let aplazado;
   db.channel('trabajos').on('postgres_changes', { event: '*', schema: 'public', table: 'trabajos' }, () => {
-    clearTimeout(aplazado); aplazado = setTimeout(() => { revisarAvisos(); refrescarActividad().catch(() => {}); if (enMarcha()) { _leido = 0; pintar(true); } }, 500);
+    clearTimeout(aplazado); aplazado = setTimeout(() => { revisarAvisos(); refrescarActividad().catch(() => {}); if (enMarcha()) { if (ruta().pagina !== 'trabajos') _leido = 0; pintar(true); } }, 500);
   }).subscribe();
   setInterval(() => { refrescarActividad().catch(() => {}); if (enMarcha()) { revisarAvisos(); pintar(true); } }, 30000);
   revisarAvisos();

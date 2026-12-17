@@ -329,7 +329,9 @@ function lapiz(cab, etiqueta, fn) {
 async function estadoPC() {
   const l = await pedir(db.from('dispositivos').select('nombre, ultimo_latido').eq('revocado', false));
   const vivo = l.find(d => d.ultimo_latido && Date.now() - new Date(d.ultimo_latido) < 150000);
-  return { vivo: !!vivo, nombre: vivo?.nombre, ultimo: l.map(d => d.ultimo_latido).filter(Boolean).sort().pop() };
+  // corrigiendo ahora mismo = encendido, aunque esté tan ocupado que tarde en avisar
+  const corrigiendo = typeof _ultimosActivos !== 'undefined' && _ultimosActivos.some(t => t.estado === 'en_curso');
+  return { vivo: !!vivo || corrigiendo, nombre: vivo?.nombre, ultimo: l.map(d => d.ultimo_latido).filter(Boolean).sort().pop() };
 }
 
 // Criterios y errores aprendidos, de más reciente a más antiguo
@@ -429,4 +431,26 @@ async function detalleEntrega(e, corrId) {
   const piezas = analisisId ? await pedir(db.from('analisis_piezas').select('archivo, part_number, descripcion, material, volumen_cm3, n_operaciones, avisos').eq('analisis_id', analisisId).order('archivo')) : [];
   const c = cruzar(piezas, doc, !!corr);
   return { corr, doc, analisisId, filas: c.filas, parsed: c.doc };
+}
+
+// Actualiza `viejo` para que quede como `nuevo` tocando SOLO lo que cambia: lo demás (animaciones que giran, desplegables abiertos,
+// el foco, el scroll) sigue como estaba. Se usa en lo que se refresca cada pocos segundos mientras se corrige, para que no «dé espasmos».
+// Devuelve false si los dos nodos no son del mismo tipo (entonces hay que sustituir uno por otro).
+function fusionar(viejo, nuevo) {
+  if (viejo.nodeType !== nuevo.nodeType || viejo.nodeName !== nuevo.nodeName) return false;
+  if (viejo.nodeType === 3) { if (viejo.nodeValue !== nuevo.nodeValue) viejo.nodeValue = nuevo.nodeValue; return true; }
+  if (viejo.nodeType !== 1) return false;
+  const propio = (nodo, a) => nodo.nodeName === 'DETAILS' && a === 'open';   // lo abre o cierra quien la usa, no se toca
+  for (const a of [...viejo.attributes]) if (!nuevo.hasAttribute(a.name) && !propio(viejo, a.name)) viejo.removeAttribute(a.name);
+  for (const a of [...nuevo.attributes]) if (!propio(viejo, a.name) && viejo.getAttribute(a.name) !== a.value) viejo.setAttribute(a.name, a.value);
+  fusionarHijos(viejo, nuevo);
+  return true;
+}
+function fusionarHijos(viejo, nuevo) {
+  const vh = [...viejo.childNodes], nh = [...nuevo.childNodes];
+  nh.forEach((n, i) => {
+    if (i < vh.length) { if (!fusionar(vh[i], n)) vh[i].replaceWith(n); }
+    else viejo.append(n);
+  });
+  for (let i = vh.length - 1; i >= nh.length; i--) vh[i].remove();
 }
