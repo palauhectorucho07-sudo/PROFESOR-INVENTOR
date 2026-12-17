@@ -5,6 +5,10 @@ const media = l => l.length ? (Math.round(10 * l.reduce((s, n) => s + Number(n),
 const tanto = (n, total) => total ? `${Math.round(100 * n / total)} % del total` : '';
 const claveAlumno = e => e.alumno_id || e.id;
 const cabeceraPagina = (icono, nombre, sub, ...acciones) => titulo(icono, nombre, sub, ...acciones);
+// Celda de un alumno: el nombre (o su código si no tiene nombre) con el mismo estilo siempre, y su código SIEMPRE debajo.
+// href = enlace a su trabajo (si todavía no ha entregado, no hay enlace).
+const celdaAlumno = (quien, codigo, tieneNombre, href) =>
+  `<span class="celda-alumno">${href ? `<a class="nombre" href="${esc(href)}">${esc(quien)}</a>` : `<span class="nombre">${esc(quien)}</span>`}${tieneNombre && codigo ? `<small class="suave">${esc(codigo)}</small>` : ''}</span>`;
 const tarjetaAprendizaje = (a, B, entero) => {
   const origen = a.tipo === 'profesor' ? 'Criterio del profesor' : a.tipo === 'inventor' ? 'Conocimiento de Inventor' : `Proyecto: ${B.P.get(a.proyecto_id)?.nombre || '?'}`;
   return `<span class="cuadro">${ico(a.clase === 'Criterio' ? 'birrete' : 'bombilla', 'p')}</span><div><h4>${esc(a.titulo)}</h4>${a.texto && a.texto !== a.titulo ? `<p>${esc(a.texto)}</p>` : ''}
@@ -165,7 +169,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
     texto: a => `${a.quien} ${a.codigo} ${a.clase}`,
     filtro: { nombre: 'Estado', opciones: [['', 'Todos'], ...Object.entries(ESTADO_ALUMNO).map(([k, v]) => [k, v[0]])], pasa: (a, o) => !o || a.estado === o },
     columnas: [
-      { t: "Estudiante", valor: a => a.quien, pinta: a => (a.t ? `<a class="nombre" href="#alumno/${esc(a.t.id)}/piezas">${esc(a.quien)}</a>` : `<span>${esc(a.quien)}</span>`) + (a.al?.nombre ? ` <small class="suave">${esc(a.codigo)}</small>` : "") },
+      { t: "Estudiante", valor: a => a.quien, pinta: a => celdaAlumno(a.quien, a.codigo, !!a.al?.nombre, a.t ? `#alumno/${a.t.id}/piezas` : '') },
       { t: 'Estado', valor: a => ESTADO_ALUMNO[a.estado][3], pinta: a => insigniaDe(ESTADO_ALUMNO, a.estado) },
       { t: 'Entrega', clase: 'menos', valor: a => a.version, pinta: a => a.version ? `v${a.version}` : '<span class="suave">—</span>' },
       { t: 'Nota', valor: a => a.nota ?? -1, pinta: a => a.nota != null ? `<span class="nota-chip">${esc(nota(a.nota))}</span>` : '<span class="suave">—</span>' },
@@ -188,7 +192,7 @@ VISTAS.proyectos = async ([id, tab = 'resumen']) => {
       nombre: 'Entregas', filas: todas, pista: 'Buscar entrega o alumno…', texto: e => `${e.nombre_archivo} ${e.quien} ${e.codigo}`,
       columnas: [
         { t: 'Archivo', valor: e => e.nombre_archivo || '', pinta: e => `<a class="nombre" href="#alumno/${esc(e.id)}/historial">${ico('archivo')}<span>${esc(e.nombre_archivo || 'Entrega')}</span></a>` },
-        { t: 'Estudiante', valor: e => e.quien, pinta: e => esc(e.quien) },
+        { t: 'Estudiante', valor: e => e.quien, pinta: e => celdaAlumno(e.quien, e.codigo, !!e.alumno?.nombre, '') },
         { t: 'Recibida', clase: 'menos', valor: e => e.recibida || e.creado || '', pinta: e => esc(cuando(e.recibida || e.creado)) },
         { t: 'Estado', valor: e => e.corr ? 0 : 1, pinta: e => insigniaDe(ESTADO_ALUMNO, e.corr ? 'corregido' : 'entregado') }
       ],
@@ -349,7 +353,7 @@ function tablaCorrecciones(corrs) {
     texto: c => `${c.entrega?.quien} ${c.entrega?.codigo} ${c.entrega?.proyecto?.nombre} ${c.entrega?.clase} ${c.entrega?.nombre_archivo}`,
     filtro: { nombre: 'Ver', inicial: 'actuales', opciones: [['actuales', 'Actuales'], ['graves', 'Con fallos graves'], ['dudas', 'Con dudas'], ['', 'Todas las versiones']], pasa: (c, o) => !o || (o === 'actuales' ? c.estado !== 'superada' : c.estado !== 'superada' && c[o] > 0) },
     columnas: [
-      { t: 'Alumno', valor: c => c.entrega?.quien || '', pinta: c => `<a class="nombre" href="#correcciones/${esc(c.id)}">${esc(c.entrega?.quien || 'Sin alumno')}</a>` },
+      { t: 'Alumno', valor: c => c.entrega?.quien || '', pinta: c => celdaAlumno(c.entrega?.quien || 'Sin alumno', c.entrega?.codigo, !!c.entrega?.alumno?.nombre, `#correcciones/${c.id}`) },
       { t: 'Proyecto', valor: c => c.entrega?.proyecto?.nombre || '', pinta: c => `${esc(c.entrega?.proyecto?.nombre || '—')}<br><span class="suave">${esc(c.entrega?.clase || '')}</span>` },
       { t: 'Nota', valor: c => c.nota ?? -1, pinta: c => c.nota != null ? `<span class="nota-chip">${esc(nota(c.nota))}</span>` : '<span class="suave">—</span>' },
       { t: 'Fallos', valor: c => (c.graves || 0) * 10000 + (c.medios || 0) * 100 + (c.leves || 0), pinta: c => `<div class="fallos-fila">${franja(c)}<span>${esc(textoFallos(c))}${c.dudas > 0 ? ` · ${plural(Number(c.dudas), 'duda', 'dudas')}` : ''}</span></div>` },

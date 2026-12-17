@@ -731,3 +731,7 @@ a.fallo-pieza:hover > span:last-child { text-decoration: underline; text-underli
 
 /* Botón «Añadir alumno» sobre la tabla de estudiantes */
 .barra-estudiantes { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+
+/* Alumno en una tabla: el nombre siempre igual y su código debajo */
+.celda-alumno { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.celda-alumno small { font-size: 12px; line-height: 1.2; }
